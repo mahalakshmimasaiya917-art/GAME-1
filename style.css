@@ -64,7 +64,7 @@ canvas { display: block; width: 100%; height: 100%; }
 .menu-brand h1 em, .overlay-card h2 em { color: #c06a58; font-family: Georgia, serif; font-weight: 500; }
 .menu-brand p { margin: 18px 0 0; color: #a7a49b; font-family: Georgia, serif; font-size: 14px; font-style: italic; }
 .menu-actions { display: grid; gap: 7px; }
-.menu-button { display: flex; min-height: 42px; align-items: center; gap: 11px; padding: 0 12px; border: 1px solid #8e88751c; color: #cbc6ba; background: #090b0bc9; cursor: pointer; text-align: left; font-family: Consolas, "Courier New", monospace; font-size: 10px; letter-spacing: .12em; transition: border-color .2s, color .2s, background .2s, transform .2s; }
+.menu-button { display: flex; min-height: 42px; align-items: center; gap: 11px; padding: 0 12px; border: 1px solid #8e88751c; color: #cbc6ba; background: #090b0bc9; cursor: pointer; text-align: left; text-decoration: none; font-family: Consolas, "Courier New", monospace; font-size: 10px; letter-spacing: .12em; transition: border-color .2s, color .2s, background .2s, transform .2s; }
 .menu-button > span { color: #8c7567; font-size: 9px; }
 .menu-button b { margin-left: auto; color: #a86558; font-size: 14px; font-weight: 400; }
 .menu-button:hover, .menu-button:focus-visible { transform: translateX(3px); border-color: #b9544477; color: #fff2e4; background: #281714dc; }

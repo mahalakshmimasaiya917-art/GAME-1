@@ -31,8 +31,9 @@
   const keys = new Set();
   const heldTouch = new Set();
 
-  const player = { x: 118, y: 440, radius: 11, speed: 170, facing: -Math.PI / 2 };
+  const player = { x: 118, y: 440, radius: 11, speed: 170, facing: -Math.PI / 2, moving: false };
   const exit = { x: 862, y: 91, width: 54, height: 88 };
+  const creature = { x: 420, y: 318, radius: 12, minX: 420, maxX: 530, speed: 43, direction: 1 };
   const pickups = [
     { x: 327, y: 139, found: false, phase: 0.1 },
     { x: 584, y: 399, found: false, phase: 2.2 },
@@ -239,7 +240,8 @@
 
   function drawPlayer() {
     ctx.save();
-    ctx.translate(player.x, player.y);
+    const stepBob = player.moving ? Math.sin(elapsed * 18) * 1.5 : 0;
+    ctx.translate(player.x, player.y + stepBob);
     ctx.rotate(player.facing);
     ctx.fillStyle = "#060707";
     ctx.beginPath();
@@ -255,6 +257,39 @@
     ctx.fill();
     ctx.fillStyle = "#d4bd7a";
     ctx.fillRect(-3, -18, 6, 3);
+    ctx.restore();
+  }
+
+  function drawCreature() {
+    const sway = Math.sin(elapsed * 5) * 2;
+    ctx.save();
+    ctx.translate(creature.x, creature.y + sway);
+    ctx.fillStyle = "#050606";
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 17, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#111413";
+    ctx.beginPath();
+    ctx.moveTo(-13, 11);
+    ctx.quadraticCurveTo(-17, -8, -8, -14);
+    ctx.quadraticCurveTo(0, -25, 9, -13);
+    ctx.quadraticCurveTo(17, -4, 12, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#b64c3c";
+    ctx.shadowColor = "#d04c3d";
+    ctx.shadowBlur = 9;
+    ctx.fillRect(-6, -12, 3, 2);
+    ctx.fillRect(4, -12, 3, 2);
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#111413";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-9, 6);
+    ctx.lineTo(-14, 17);
+    ctx.moveTo(8, 6);
+    ctx.lineTo(13, 17);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -284,6 +319,7 @@
     drawExit();
     obstacles.forEach(drawObstacle);
     drawPickups();
+    drawCreature();
     drawPlayer();
     drawDarkness();
     if (running) {
@@ -309,20 +345,39 @@
     if (keys.has("arrowright") || keys.has("d") || heldTouch.has("right")) dx += 1;
     if (keys.has("arrowup") || keys.has("w") || heldTouch.has("up")) dy -= 1;
     if (keys.has("arrowdown") || keys.has("s") || heldTouch.has("down")) dy += 1;
+    player.moving = false;
     if (!dx && !dy) return;
     const length = Math.hypot(dx, dy);
     dx /= length;
     dy /= length;
     player.facing = Math.atan2(dy, dx) + Math.PI / 2;
     const step = player.speed * delta;
+    const previousX = player.x;
+    const previousY = player.y;
     if (!collides(player.x + dx * step, player.y)) player.x += dx * step;
     if (!collides(player.x, player.y + dy * step)) player.y += dy * step;
+    player.moving = player.x !== previousX || player.y !== previousY;
   }
 
   function updateGame(delta) {
     if (!running || finished) return;
     elapsed += delta;
     movePlayer(delta);
+    creature.x += creature.direction * creature.speed * delta;
+    if (creature.x < creature.minX || creature.x > creature.maxX) {
+      creature.direction *= -1;
+      creature.x = Math.max(creature.minX, Math.min(creature.maxX, creature.x));
+    }
+    if (Math.hypot(player.x - creature.x, player.y - creature.y) < player.radius + creature.radius) {
+      finished = true;
+      running = false;
+      endingTitle.innerHTML = "THE DARK<br><em>FOUND YOU.</em>";
+      endingCopy.textContent = "The creature caught your trail. Gather yourself and try another way.";
+      endingEyebrow.textContent = "INCIDENT LOST · 04-B";
+      showPage("endingPage");
+      statusText.textContent = "SIGNAL LOST";
+      return;
+    }
     pickups.forEach((item) => {
       if (!item.found && Math.hypot(player.x - item.x, player.y - item.y) < 25) {
         item.found = true;
@@ -386,6 +441,9 @@
     player.x = 118;
     player.y = 440;
     player.facing = -Math.PI / 2;
+    player.moving = false;
+    creature.x = creature.minX;
+    creature.direction = 1;
     pickups.forEach((item) => { item.found = false; });
     keyCount.textContent = "0";
     keySlots.forEach((slot) => slot.classList.remove("found"));
@@ -432,7 +490,6 @@
   });
   startButton.addEventListener("click", startGame);
   document.getElementById("playButton").addEventListener("click", startGame);
-  document.getElementById("tutorialPlayButton").addEventListener("click", startGame);
   document.getElementById("endingMenuButton").addEventListener("click", () => showPage("mainMenu"));
   document.querySelectorAll("[data-page]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -480,4 +537,5 @@
 
   resizeCanvas();
   requestAnimationFrame(frame);
+  if (new URLSearchParams(window.location.search).get("start") === "1") startGame();
 })();

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b0d">
+  <meta name="description" content="Learn how to survive the basement in G0231: Basement Escape.">
+  <title>Survival Guide · G0231: Basement Escape</title>
+  <link rel="stylesheet" href="tutorial.css">
+</head>
+<body>
+  <main class="guide-shell">
+    <header class="guide-header">
+      <a class="guide-brand" href="index.html" aria-label="Return to the main menu">
+        <span class="brand-mark">G</span>
+        <span><strong>G0231</strong><small>BASEMENT ESCAPE</small></span>
+      </a>
+      <span class="guide-file"><i></i> SURVIVAL GUIDE / 04-B</span>
+      <a class="menu-link" href="index.html">MAIN MENU <span>↗</span></a>
+    </header>
+
+    <section class="guide-intro">
+      <p class="eyebrow">FIELD NOTES · READ BEFORE DESCENDING</p>
+      <h1>LEARN THE WAY.<br><em>FIND THE WAY OUT.</em></h1>
+      <p class="intro-copy">Five things between you and the surface. Take the briefing one step at a time.</p>
+    </section>
+
+    <nav class="step-picker" aria-label="Tutorial chapters">
+      <button type="button" data-step="0" aria-current="step"><span>01</span> MOVE</button>
+      <button type="button" data-step="1"><span>02</span> SEARCH</button>
+      <button type="button" data-step="2"><span>03</span> STAY CLEAR</button>
+      <button type="button" data-step="3"><span>04</span> UNLOCK</button>
+      <button type="button" data-step="4"><span>05</span> ESCAPE</button>
+    </nav>
+
+    <section class="lesson-stage" aria-label="Tutorial lesson">
+      <div class="lesson-copy" aria-live="polite">
+        <article class="lesson-step" data-step-panel="0">
+          <p class="step-kicker">01 / MOVEMENT</p>
+          <h2>KEEP<br><em>MOVING.</em></h2>
+          <p>Guide your survivor through the basement. The old shelves and crates block your path, so steer around them.</p>
+          <p class="tip"><span>FIELD TIP</span> Diagonal movement works too. On a keyboard, combine any two directions.</p>
+        </article>
+        <article class="lesson-step" data-step-panel="1" hidden>
+          <p class="step-kicker">02 / SEARCH</p>
+          <h2>THREE KEYS.<br><em>ONE WAY OUT.</em></h2>
+          <p>Look for the glowing keys scattered through the room. Walk close to each one to pick it up; your counter tracks how many remain.</p>
+          <p class="tip"><span>FIELD TIP</span> The keys glow gold in the dark. Check every open corner.</p>
+        </article>
+        <article class="lesson-step" data-step-panel="2" hidden>
+          <p class="step-kicker">03 / THREAT</p>
+          <h2>DON'T LET IT<br><em>GET CLOSE.</em></h2>
+          <p>A creature patrols the middle of the basement. Touching it ends the run. Watch its path, then slip past when there is room.</p>
+          <p class="tip"><span>FIELD TIP</span> You don't need to outrun it everywhere. Change your route and keep your distance.</p>
+        </article>
+        <article class="lesson-step" data-step-panel="3" hidden>
+          <p class="step-kicker">04 / THE LOCK</p>
+          <h2>THE EXIT NEEDS<br><em>ALL THREE.</em></h2>
+          <p>The marked exit starts locked. Collect all three keys and the lock opens automatically—no extra button or keypress needed.</p>
+          <p class="tip"><span>FIELD TIP</span> The HUD shows your key count. When it reads 3 / 3, head for the exit.</p>
+        </article>
+        <article class="lesson-step" data-step-panel="4" hidden>
+          <p class="step-kicker">05 / GET OUT</p>
+          <h2>DON'T STOP<br><em>AT THE DOOR.</em></h2>
+          <p>Once the keys are found, reach the exit in the upper-right corner. Step into the doorway to escape the basement.</p>
+          <p class="tip"><span>FIELD TIP</span> If the creature catches you, you can retry from the incident screen.</p>
+        </article>
+      </div>
+
+      <div class="illustration-panel" aria-hidden="true">
+        <span class="illustration-label">SECTOR 04-B / RECONSTRUCTION</span>
+        <svg class="lesson-art" data-illustration="0" viewBox="0 0 360 245">
+          <path class="room-lines" d="M22 30H338M22 72H338M22 114H338M22 156H338M22 198H338M62 15V222M122 15V222M182 15V222M242 15V222M302 15V222"/>
+          <rect class="crate" x="226" y="46" width="70" height="48"/><path class="crate-mark" d="m234 54 54 32m0-32-54 32"/>
+          <circle class="survivor" cx="118" cy="142" r="13"/><path class="survivor-body" d="M118 155v30m-13-19-13 12m26-12 13 12m-13 7-10 15m10-15 10 15"/>
+          <path class="move-arrow" d="m154 136 30-25m-11 0 11 0 0 11m-34 40 31 24m-11 0h11v-11"/>
+        </svg>
+        <svg class="lesson-art" data-illustration="1" viewBox="0 0 360 245" hidden>
+          <path class="room-lines" d="M25 42H335M25 84H335M25 126H335M25 168H335M25 210H335"/>
+          <circle class="key-glow" cx="180" cy="118" r="69"/><circle class="key-ring" cx="159" cy="112" r="24"/>
+          <path class="key-shape" d="M183 112h88m-18 0v16m-17-16v11"/><path class="pickup-pulse" d="M132 62a67 67 0 0 1 101 0m-101 112a67 67 0 0 0 101 0"/>
+          <text class="art-caption" x="180" y="209" text-anchor="middle">KEY ACQUIRED</text>
+        </svg>
+        <svg class="lesson-art" data-illustration="2" viewBox="0 0 360 245" hidden>
+          <path class="room-lines" d="M22 35H338M22 77H338M22 119H338M22 161H338M22 203H338M62 18V225M122 18V225M182 18V225M242 18V225M302 18V225"/>
+          <path class="creature-shape" d="M181 176c-26-20-19-57-11-77l-10-37 23 19 13-38 12 38 24-17-12 39c15 34 8 59-10 73l20 31-23-8-12-23-15 25-23 5z"/>
+          <ellipse class="creature-eye" cx="185" cy="112" rx="4" ry="3"/><ellipse class="creature-eye" cx="205" cy="112" rx="4" ry="3"/>
+          <path class="patrol-path" d="M55 186h75m-9-9 9 9-9 9m170-18 9 9-9 9m9-9h-66"/>
+          <text class="art-caption" x="180" y="226" text-anchor="middle">KEEP YOUR DISTANCE</text>
+        </svg>
+        <svg class="lesson-art" data-illustration="3" viewBox="0 0 360 245" hidden>
+          <rect class="door-frame" x="123" y="27" width="114" height="190"/><path class="door-panel" d="M137 42h86v175h-86z"/>
+          <circle class="lock-body" cx="180" cy="128" r="24"/><path class="lock-shackle" d="M170 121v-8a10 10 0 0 1 20 0v8"/><circle class="lock-hole" cx="180" cy="128" r="4"/>
+          <path class="key-small" d="M54 68h36m-8 0v9m-8-9v7"/><path class="key-small" d="M252 68h36m-8 0v9m-8-9v7"/><path class="key-small" d="M54 174h36m-8 0v9m-8-9v7"/>
+          <text class="art-caption" x="180" y="237" text-anchor="middle">3 KEYS REQUIRED</text>
+        </svg>
+        <svg class="lesson-art" data-illustration="4" viewBox="0 0 360 245" hidden>
+          <path class="room-lines" d="M22 35H338M22 77H338M22 119H338M22 161H338M22 203H338M62 18V225M122 18V225M182 18V225M242 18V225M302 18V225"/>
+          <path class="open-door" d="M212 42h79v166h-79z"/><path class="door-open" d="m212 42-49 21v124l49 21z"/>
+          <path class="escape-glow" d="M163 100h-92m18-18-18 18 18 18"/>
+          <circle class="survivor" cx="120" cy="148" r="11"/><path class="survivor-body" d="M120 159v27m-11-16-10 11m21-11 10 11m-10 5-8 14m8-14 8 14"/>
+          <text class="art-caption" x="251" y="226" text-anchor="middle">SURFACE</text>
+        </svg>
+      </div>
+    </section>
+
+    <section class="control-guide" aria-label="Choose your control instructions">
+      <div class="control-heading">
+        <span class="step-kicker">MOVEMENT CONTROLS</span>
+        <div class="control-switch" role="group" aria-label="Control type">
+          <button type="button" data-controls="keyboard" aria-pressed="true">KEYBOARD</button>
+          <button type="button" data-controls="mobile" aria-pressed="false">MOBILE</button>
+        </div>
+      </div>
+      <div class="control-panel" id="keyboardPanel">
+        <div class="key-cluster"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>
+        <span>or</span>
+        <div class="key-cluster"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div>
+        <p>Use either set to move. Combine directions to walk diagonally.</p>
+      </div>
+      <div class="control-panel mobile-panel" id="mobilePanel" hidden>
+        <div class="dpad" aria-hidden="true"><span class="up">↑</span><span class="left">←</span><span class="down">↓</span><span class="right">→</span></div>
+        <p>On phones and tablets, press and hold the on-screen arrows to move.</p>
+      </div>
+    </section>
+
+    <footer class="guide-footer">
+      <button class="step-nav-button" id="previousStep" type="button" disabled>← PREVIOUS</button>
+      <span class="step-count" id="stepCount" aria-live="polite">01 <i>/</i> 05</span>
+      <button class="step-nav-button" id="nextStep" type="button">NEXT STEP →</button>
+      <a class="start-game" id="startGame" href="index.html?start=1" hidden>START GAME <span>→</span></a>
+    </footer>
+  </main>
+  <script src="tutorial.js"></script>
+</body>
+</html>
