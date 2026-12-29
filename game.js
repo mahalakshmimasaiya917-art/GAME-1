@@ -22,6 +22,9 @@
   const soundState = document.getElementById("soundState");
   const pauseToggle = document.getElementById("pauseToggle");
   const touchControls = document.querySelector(".touch-controls");
+  const threatWarning = document.getElementById("threatWarning");
+  const threatMessage = document.getElementById("threatMessage");
+  const threatTip = document.getElementById("threatTip");
   const W = 960;
   const H = 540;
   const LEVEL = { number: "01", name: "Basement Training" };
@@ -35,7 +38,23 @@
 
   const player = { x: 118, y: 440, radius: 11, speed: 170, facing: -Math.PI / 2, moving: false };
   const exit = { x: 862, y: 91, width: 54, height: 88 };
-  const creature = { x: 420, y: 318, radius: 12, minX: 420, maxX: 530, speed: 43, direction: 1 };
+  const creature = {
+    x: 420,
+    y: 318,
+    patrolY: 318,
+    radius: 12,
+    minX: 420,
+    maxX: 530,
+    patrolSpeed: 43,
+    chaseSpeed: 104,
+    detectionRange: 180,
+    loseRange: 245,
+    captureTime: 0,
+    captureGrace: 0.7,
+    direction: 1,
+    facing: 1,
+    state: "patrol"
+  };
   const pickups = [
     { x: 327, y: 139, found: false, phase: 0.1 },
     { x: 584, y: 399, found: false, phase: 2.2 },
@@ -271,14 +290,18 @@
   }
 
   function drawCreature() {
-    const sway = Math.sin(elapsed * 5) * 2;
+    const chasing = creature.state === "chase";
+    const pace = elapsed * (chasing ? 11 : 5);
+    const gait = Math.sin(pace) * (chasing ? 4 : 2);
+    const sway = Math.sin(pace) * (chasing ? 3 : 2);
     ctx.save();
     ctx.translate(creature.x, creature.y + sway);
+    ctx.scale(creature.facing, 1);
     ctx.fillStyle = "#050606";
     ctx.beginPath();
     ctx.ellipse(0, 10, 17, 7, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#111413";
+    ctx.fillStyle = chasing ? "#211312" : "#111413";
     ctx.beginPath();
     ctx.moveTo(-13, 11);
     ctx.quadraticCurveTo(-17, -8, -8, -14);
@@ -286,9 +309,9 @@
     ctx.quadraticCurveTo(17, -4, 12, 12);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = "#b64c3c";
-    ctx.shadowColor = "#d04c3d";
-    ctx.shadowBlur = 9;
+    ctx.fillStyle = chasing ? "#ef674f" : "#b64c3c";
+    ctx.shadowColor = chasing ? "#ff4433" : "#d04c3d";
+    ctx.shadowBlur = chasing ? 15 : 9;
     ctx.fillRect(-6, -12, 3, 2);
     ctx.fillRect(4, -12, 3, 2);
     ctx.shadowBlur = 0;
@@ -296,9 +319,13 @@
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(-9, 6);
-    ctx.lineTo(-14, 17);
+    ctx.lineTo(-14 - gait, 17);
     ctx.moveTo(8, 6);
-    ctx.lineTo(13, 17);
+    ctx.lineTo(13 + gait, 17);
+    ctx.moveTo(-11, -1);
+    ctx.lineTo(-18, 4 + gait * 0.4);
+    ctx.moveTo(10, -1);
+    ctx.lineTo(17, 4 - gait * 0.4);
     ctx.stroke();
     ctx.restore();
   }
@@ -361,6 +388,117 @@
     return hitsFurniture || hitsLockedDoor;
   }
 
+  function creatureCollides(x, y) {
+    const r = creature.radius;
+    if (x < mapBounds.left || x > mapBounds.right || y < mapBounds.top || y > mapBounds.bottom) return true;
+    const hitsFurniture = obstacles.some((item) => {
+      const top = item.type === "shelf" ? item.y - 17 : item.y;
+      return circleIntersectsRect(x, y, r, item.x, top, item.w, item.y + item.h - top);
+    });
+    const doorLocked = !pickups.every((item) => item.found);
+    const hitsLockedDoor = doorLocked && circleIntersectsRect(x, y, r, exit.x - 4, exit.y, exit.width + 8, exit.height);
+    return hitsFurniture || hitsLockedDoor;
+  }
+
+  function moveCreatureToward(targetX, targetY, distance) {
+    const dx = targetX - creature.x;
+    const dy = targetY - creature.y;
+    const length = Math.hypot(dx, dy);
+    if (!length || !distance) return;
+    const travel = Math.min(distance, length);
+    const stepCount = Math.max(1, Math.ceil(travel / (creature.radius * 0.4)));
+    const stepX = dx / length * travel / stepCount;
+    const stepY = dy / length * travel / stepCount;
+    const stepDistance = Math.hypot(stepX, stepY);
+
+    for (let step = 0; step < stepCount; step += 1) {
+      let movedX = false;
+      let movedY = false;
+      if (stepX && !creatureCollides(creature.x + stepX, creature.y)) {
+        creature.x += stepX;
+        movedX = true;
+      }
+      if (stepY && !creatureCollides(creature.x, creature.y + stepY)) {
+        creature.y += stepY;
+        movedY = true;
+      }
+      if (!movedX && Math.abs(dx) >= Math.abs(dy)) {
+        const preferred = Math.sign(dy) || 1;
+        const usedY = movedY && Math.sign(stepY) === preferred ? Math.abs(stepY) : 0;
+        const detourDistance = Math.max(0, stepDistance - usedY);
+        const directions = [preferred, -preferred];
+        for (const direction of directions) {
+          if (!detourDistance || creatureCollides(creature.x, creature.y + direction * detourDistance)) continue;
+          creature.y += direction * detourDistance;
+          movedY = true;
+          break;
+        }
+      } else if (!movedY && Math.abs(dy) > Math.abs(dx)) {
+        const preferred = Math.sign(dx) || 1;
+        const usedX = movedX && Math.sign(stepX) === preferred ? Math.abs(stepX) : 0;
+        const detourDistance = Math.max(0, stepDistance - usedX);
+        const directions = [preferred, -preferred];
+        for (const direction of directions) {
+          if (!detourDistance || creatureCollides(creature.x + direction * detourDistance, creature.y)) continue;
+          creature.x += direction * detourDistance;
+          movedX = true;
+          break;
+        }
+      }
+      if (!movedX && !movedY) {
+        const detours = Math.abs(dx) >= Math.abs(dy)
+          ? [{ x: 0, y: Math.sign(dy) || 1 }, { x: 0, y: -(Math.sign(dy) || 1) }]
+          : [{ x: Math.sign(dx) || 1, y: 0 }, { x: -(Math.sign(dx) || 1), y: 0 }];
+        for (const detour of detours) {
+          const detourX = detour.x * stepDistance;
+          const detourY = detour.y * stepDistance;
+          if (!creatureCollides(creature.x + detourX, creature.y + detourY)) {
+            creature.x += detourX;
+            creature.y += detourY;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  function updateCreature(delta) {
+    const distanceToPlayer = Math.hypot(player.x - creature.x, player.y - creature.y);
+    if (creature.state === "patrol" && distanceToPlayer <= creature.detectionRange) {
+      creature.state = "chase";
+    } else if (creature.state === "chase" && distanceToPlayer > creature.loseRange) {
+      creature.state = "patrol";
+      creature.captureTime = 0;
+      creature.direction = creature.x >= (creature.minX + creature.maxX) / 2 ? -1 : 1;
+    }
+
+    if (creature.state === "chase") {
+      creature.facing = player.x < creature.x ? -1 : 1;
+      moveCreatureToward(player.x, player.y, creature.chaseSpeed * delta);
+    } else {
+      if ((creature.x <= creature.minX && creature.direction < 0)
+        || (creature.x >= creature.maxX && creature.direction > 0)) creature.direction *= -1;
+      creature.facing = creature.direction;
+      const targetX = Math.max(creature.minX, Math.min(creature.maxX, creature.x + creature.direction * creature.patrolSpeed * delta));
+      moveCreatureToward(targetX, creature.patrolY, creature.patrolSpeed * delta);
+    }
+
+    const contactDistance = Math.hypot(player.x - creature.x, player.y - creature.y);
+    if (contactDistance <= player.radius + creature.radius + 2) creature.captureTime += delta;
+    else creature.captureTime = 0;
+
+    const inChase = creature.state === "chase";
+    threatWarning.hidden = !inChase;
+    threatWarning.classList.toggle("urgent", inChase && creature.captureTime > 0);
+    if (inChase) {
+      threatMessage.textContent = creature.captureTime > 0 ? "TOO CLOSE" : "IT HEARD YOU";
+      threatTip.textContent = creature.captureTime > 0
+        ? "Break away now to escape its grasp."
+        : "It is closing in. Keep moving.";
+    }
+    return creature.captureTime >= creature.captureGrace;
+  }
+
   function movePlayer(delta) {
     let dx = 0;
     let dy = 0;
@@ -397,17 +535,13 @@
     if (!running || paused || finished) return;
     elapsed += delta;
     movePlayer(delta);
-    creature.x += creature.direction * creature.speed * delta;
-    if (creature.x < creature.minX || creature.x > creature.maxX) {
-      creature.direction *= -1;
-      creature.x = Math.max(creature.minX, Math.min(creature.maxX, creature.x));
-    }
-    if (Math.hypot(player.x - creature.x, player.y - creature.y) < player.radius + creature.radius) {
+    if (updateCreature(delta)) {
       finished = true;
       running = false;
       endingTitle.innerHTML = "THE DARK<br><em>FOUND YOU.</em>";
-      endingCopy.textContent = "The creature caught your trail. Gather yourself and try another way.";
+      endingCopy.textContent = "You stayed within its reach too long. Break away when the warning appears to escape.";
       endingEyebrow.textContent = `LEVEL ${LEVEL.number} · RUN LOST`;
+      threatWarning.hidden = true;
       showPage("endingPage");
       statusText.textContent = "SIGNAL LOST";
       return;
@@ -429,6 +563,7 @@
       endingTitle.innerHTML = "YOU MADE<br><em>IT OUT.</em>";
       endingCopy.textContent = "The door slams shut behind you. For now, you are safe.";
       endingEyebrow.textContent = `LEVEL ${LEVEL.number} · RUN COMPLETE`;
+      threatWarning.hidden = true;
       showPage("endingPage");
       statusText.textContent = "EXIT FOUND";
     }
@@ -540,7 +675,13 @@
     player.facing = -Math.PI / 2;
     player.moving = false;
     creature.x = creature.minX;
+    creature.y = creature.patrolY;
     creature.direction = 1;
+    creature.facing = 1;
+    creature.state = "patrol";
+    creature.captureTime = 0;
+    threatWarning.hidden = true;
+    threatWarning.classList.remove("urgent");
     pickups.forEach((item) => { item.found = false; });
     keyCount.textContent = "0";
     keySlots.forEach((slot) => slot.classList.remove("found"));

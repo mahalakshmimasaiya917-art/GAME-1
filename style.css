@@ -52,6 +52,10 @@ canvas { display: block; width: 100%; height: 100%; }
 .key-slots i { display: block; width: 18px; height: 2px; background: #454340; }
 .key-slots i.found { background: #d19b54; box-shadow: 0 0 7px #d19b5488; }
 .crosshair { position: absolute; left: 50%; top: 50%; color: #d6c9ac66; font: 16px "DM Mono", monospace; transform: translate(-50%, -50%); pointer-events: none; }
+.threat-warning { position: absolute; z-index: 1; bottom: 20px; left: 50%; display: grid; gap: 4px; min-width: 190px; padding: 9px 14px; border: 1px solid #a7483977; color: #efb29d; background: #160a09d9; text-align: center; text-shadow: 0 1px 5px #000; transform: translateX(-50%); pointer-events: none; }
+.threat-warning strong { font: 9px Consolas, "Courier New", monospace; letter-spacing: .16em; }
+.threat-warning span { color: #b7a89d; font-size: 10px; }
+.threat-warning.urgent { border-color: #e85c49; box-shadow: 0 0 18px #bc3d3244; animation: threat-pulse .7s ease-in-out infinite alternate; }
 .statusbar { height: 42px; display: flex; align-items: center; justify-content: space-between; padding: 0 17px; color: #777a77; background: #101314; font-family: Consolas, "Courier New", monospace; font-size: 9px; letter-spacing: .1em; }
 .statusbar > div:first-child { display: flex; align-items: center; gap: 8px; }
 .statusbar strong { color: #b7b3a9; font-weight: 400; }
@@ -103,6 +107,7 @@ kbd { padding: 3px 4px; border: 1px solid #555550; color: #b1aea5; background: #
 
 @keyframes fog-drift { from { transform: translate3d(-2%, 1%, 0) scale(1); opacity: .6; } to { transform: translate3d(2%, -1%, 0) scale(1.05); opacity: 1; } }
 @keyframes light-pass { 0%, 60% { transform: translateX(-35%); opacity: 0; } 75% { opacity: .8; } 100% { transform: translateX(35%); opacity: 0; } }
+@keyframes threat-pulse { from { background: #160a09d9; } to { background: #441511ed; } }
 
 @media (max-width: 650px) {
   .game-shell { width: calc(100% - 24px); padding-top: 12px; }
@@ -131,6 +136,9 @@ kbd { padding: 3px 4px; border: 1px solid #555550; color: #b1aea5; background: #
   .game-title span { font-size: 7px; }
   .game-title strong { font-size: 8px; }
   .hud { top: 12px; right: 12px; }
+  .threat-warning { bottom: 12px; min-width: 170px; padding: 7px 10px; }
+  .threat-warning strong { font-size: 8px; }
+  .threat-warning span { font-size: 9px; }
   .hud-label { font-size: 7px; }
   .key-count { font-size: 17px; }
   .key-slots { gap: 3px; }
@@ -160,4 +168,5 @@ kbd { padding: 3px 4px; border: 1px solid #555550; color: #b1aea5; background: #
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
   .overlay::before, .overlay::after { animation: none !important; }
+  .threat-warning.urgent { animation: none !important; }
 }
