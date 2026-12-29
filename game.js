@@ -45,6 +45,7 @@
       walls: [],
       doors: [],
       roomLabels: [],
+      movingObstacles: [],
       pickups: [
         { x: 327, y: 139, phase: 0.1 },
         { x: 584, y: 399, phase: 2.2 },
@@ -113,6 +114,11 @@
         { x: 1110, y: 520, w: 104, h: 72, type: "crate" },
         { x: 1320, y: 260, w: 78, h: 124, type: "tank" },
         { x: 1140, y: 330, w: 122, h: 44, type: "shelf" }
+      ],
+      movingObstacles: [
+        { x: 170, y: 520, w: 130, h: 34, type: "shelf", axis: "x", amplitude: 55, frequency: 0.65, speed: 36, phase: 0 },
+        { x: 710, y: 565, w: 72, h: 90, type: "machine", axis: "y", amplitude: 65, frequency: 0.8, speed: 52, phase: 0.4 },
+        { x: 1255, y: 420, w: 120, h: 56, type: "crate", axis: "x", amplitude: 60, frequency: 0.55, speed: 34, phase: 2.2 }
       ]
     }
   };
@@ -144,6 +150,11 @@
   };
   const pickups = LEVEL.pickups.map((item) => ({ ...item, found: false }));
   const obstacles = LEVEL.obstacles;
+  const movingObstacles = LEVEL.movingObstacles.map((item) => ({
+    ...item,
+    baseX: item.x,
+    baseY: item.y
+  }));
   const walls = LEVEL.walls;
   const doors = LEVEL.doors;
 
@@ -359,6 +370,57 @@
     return pickups.filter((item) => item.found).length >= door.requiredKeys;
   }
 
+  function obstacleBlocks(item, x, y, radius) {
+    const top = item.type === "shelf" ? item.y - 17 : item.y;
+    return circleIntersectsRect(x, y, radius, item.x, top, item.w, item.y + item.h - top);
+  }
+
+  function resetMovingObstacles() {
+    movingObstacles.forEach((item) => {
+      const offset = Math.sin(item.phase) * item.amplitude;
+      item.x = item.baseX + (item.axis === "x" ? offset : 0);
+      item.y = item.baseY + (item.axis === "y" ? offset : 0);
+    });
+  }
+
+  function updateMovingObstacles(delta) {
+    movingObstacles.forEach((item) => {
+      const offset = Math.sin(elapsed * item.frequency + item.phase) * item.amplitude;
+      const targetX = item.baseX + (item.axis === "x" ? offset : 0);
+      const targetY = item.baseY + (item.axis === "y" ? offset : 0);
+      const dx = targetX - item.x;
+      const dy = targetY - item.y;
+      const distance = Math.hypot(dx, dy);
+      const travel = Math.min(distance, item.speed * delta);
+      const nextX = distance ? item.x + dx / distance * travel : item.x;
+      const nextY = distance ? item.y + dy / distance * travel : item.y;
+      const nextPosition = { ...item, x: nextX, y: nextY };
+      if (obstacleBlocks(nextPosition, player.x, player.y, player.radius)
+        || obstacleBlocks(nextPosition, creature.x, creature.y, creature.radius)) return;
+      item.x = nextX;
+      item.y = nextY;
+    });
+  }
+
+  function drawMovingObstacles() {
+    movingObstacles.forEach((item) => {
+      ctx.save();
+      ctx.strokeStyle = "#585244";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      if (item.axis === "x") {
+        ctx.moveTo(item.baseX - item.amplitude, item.y + item.h + 5);
+        ctx.lineTo(item.baseX + item.amplitude + item.w, item.y + item.h + 5);
+      } else {
+        ctx.moveTo(item.x + item.w + 5, item.baseY - item.amplitude);
+        ctx.lineTo(item.x + item.w + 5, item.baseY + item.amplitude + item.h);
+      }
+      ctx.stroke();
+      ctx.restore();
+      drawObstacle(item);
+    });
+  }
+
   function drawDoors() {
     doors.forEach((door) => {
       const unlocked = doorIsUnlocked(door);
@@ -407,6 +469,35 @@
       ctx.fillRect(item.x + 13, item.y + item.h - 10, item.w - 26, 10);
       ctx.fillStyle = "#88734c";
       ctx.fillRect(item.x + item.w / 2 - 2, item.y + 20, 4, 16);
+    } else if (item.type === "machine") {
+      ctx.fillStyle = "#30332f";
+      ctx.fillRect(item.x, item.y, item.w, item.h);
+      ctx.fillStyle = "#575447";
+      ctx.fillRect(item.x + 7, item.y + 7, item.w - 14, 8);
+      ctx.fillStyle = "#191c1b";
+      ctx.fillRect(item.x + 9, item.y + 20, item.w - 18, item.h - 29);
+      ctx.strokeStyle = "#9a6947";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(item.x + 12, item.y + item.h - 14);
+      ctx.lineTo(item.x + 23, item.y + item.h - 25);
+      ctx.lineTo(item.x + 34, item.y + item.h - 14);
+      ctx.lineTo(item.x + 45, item.y + item.h - 25);
+      ctx.lineTo(item.x + item.w - 12, item.y + item.h - 14);
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(item.x + item.w / 2, item.y + item.h / 2);
+      ctx.rotate(elapsed * 1.4);
+      ctx.strokeStyle = "#777363";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.min(item.w, item.h) * 0.18, 0, Math.PI * 2);
+      ctx.moveTo(-10, 0);
+      ctx.lineTo(10, 0);
+      ctx.moveTo(0, -10);
+      ctx.lineTo(0, 10);
+      ctx.stroke();
+      ctx.restore();
     } else {
       ctx.fillStyle = "#51483a";
       ctx.fillRect(item.x, item.y, item.w, item.h);
@@ -567,6 +658,7 @@
     drawBackground();
     drawWalls();
     obstacles.forEach(drawObstacle);
+    drawMovingObstacles();
     drawExit();
     drawDoors();
     drawPickups();
@@ -599,10 +691,8 @@
   function collides(x, y) {
     const r = player.radius;
     if (x < mapBounds.left || x > mapBounds.right || y < mapBounds.top || y > mapBounds.bottom) return true;
-    const hitsFurniture = obstacles.some((item) => {
-      const top = item.type === "shelf" ? item.y - 17 : item.y;
-      return circleIntersectsRect(x, y, r, item.x, top, item.w, item.y + item.h - top);
-    });
+    const hitsFurniture = obstacles.some((item) => obstacleBlocks(item, x, y, r))
+      || movingObstacles.some((item) => obstacleBlocks(item, x, y, r));
     const hitsWalls = walls.some((wall) => circleIntersectsRect(x, y, r, wall.x, wall.y, wall.w, wall.h));
     const hitsInteriorDoor = doors.some((door) => !doorIsUnlocked(door)
       && circleIntersectsRect(x, y, r, door.x, door.y, door.w, door.h));
@@ -614,10 +704,8 @@
   function creatureCollides(x, y) {
     const r = creature.radius;
     if (x < mapBounds.left || x > mapBounds.right || y < mapBounds.top || y > mapBounds.bottom) return true;
-    const hitsFurniture = obstacles.some((item) => {
-      const top = item.type === "shelf" ? item.y - 17 : item.y;
-      return circleIntersectsRect(x, y, r, item.x, top, item.w, item.y + item.h - top);
-    });
+    const hitsFurniture = obstacles.some((item) => obstacleBlocks(item, x, y, r))
+      || movingObstacles.some((item) => obstacleBlocks(item, x, y, r));
     const hitsWalls = walls.some((wall) => circleIntersectsRect(x, y, r, wall.x, wall.y, wall.w, wall.h));
     const hitsInteriorDoor = doors.some((door) => !doorIsUnlocked(door)
       && circleIntersectsRect(x, y, r, door.x, door.y, door.w, door.h));
@@ -760,6 +848,7 @@
   function updateGame(delta) {
     if (!running || paused || finished) return;
     elapsed += delta;
+    updateMovingObstacles(delta);
     movePlayer(delta);
     if (updateCreature(delta)) {
       finished = true;
@@ -934,6 +1023,7 @@
     keyCount.textContent = "0";
     keySlots.forEach((slot) => slot.classList.remove("found"));
     elapsed = 0;
+    resetMovingObstacles();
     updateCamera();
   }
 
