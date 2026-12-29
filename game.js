@@ -149,20 +149,23 @@
       exit: { x: 862, y: 62, width: 54, height: 88 },
       exitRequiredKeys: 3,
       creature: {
-        x: 460, y: 278, patrolY: 278, minX: 390, maxX: 550,
-        patrolSpeed: 46, chaseSpeed: 78, detectionRange: 135, loseRange: 220,
-        lostSightTimeout: 1.8, captureGrace: 2.2,
-        patrolPoints: [{ x: 390, y: 278 }, { x: 550, y: 278 }]
+        x: 890, y: 430, patrolY: 430, minX: 880, maxX: 910,
+        patrolSpeed: 36, chaseSpeed: 76, detectionRange: 140, loseRange: 220,
+        lostSightTimeout: 1.9, captureGrace: 2.8,
+        patrolPoints: [{ x: 880, y: 430 }, { x: 910, y: 430 }]
       },
       walls: [
         { x: 300, y: 35, w: 20, h: 170 },
         { x: 300, y: 250, w: 20, h: 260 },
         { x: 610, y: 35, w: 20, h: 220 },
-        { x: 610, y: 310, w: 20, h: 200 }
+        { x: 610, y: 310, w: 20, h: 200 },
+        { x: 630, y: 320, w: 118, h: 20 },
+        { x: 835, y: 320, w: 105, h: 20 }
       ],
       doors: [
         { x: 300, y: 205, w: 20, h: 45, requiredKeys: 1 },
-        { x: 610, y: 255, w: 20, h: 55, requiredKeys: 2 }
+        { x: 610, y: 255, w: 20, h: 55, requiredKeys: 2 },
+        { x: 748, y: 310, w: 87, h: 20, requiredKeys: 2, kind: "maintenance" }
       ],
       waterSections: [
         { x: 20, y: 400, w: 280, h: 120 },
@@ -184,7 +187,7 @@
         { x: 142, y: 258, w: 112, h: 42, type: "brokenMachine" },
         { x: 388, y: 112, w: 88, h: 62, type: "brokenMachine" },
         { x: 454, y: 332, w: 92, h: 40, type: "brokenMachine" },
-        { x: 742, y: 185, w: 68, h: 104, type: "brokenMachine" },
+        { x: 700, y: 185, w: 68, h: 104, type: "brokenMachine" },
         { x: 820, y: 326, w: 66, h: 54, type: "brokenMachine" }
       ],
       movingObstacles: []
@@ -277,7 +280,7 @@
 
   function levelStartObjective() {
     return LEVEL.number === "03"
-      ? `Find ${pickups.length} keys, then escape via raised catwalks. Deep water blocks movement.`
+      ? `Find ${pickups.length} keys. The maintenance gate needs 2; avoid the tunnel creature and deep water.`
       : `Find ${pickups.length} keys in ${LEVEL.name}. Unlock the exit.`;
   }
 
@@ -805,9 +808,10 @@
   function drawDoors() {
     doors.forEach((door) => {
       const unlocked = doorIsUnlocked(door);
-      ctx.fillStyle = unlocked ? "#25251e" : "#49392a";
+      const maintenanceGate = door.kind === "maintenance";
+      ctx.fillStyle = unlocked ? "#25251e" : maintenanceGate ? "#31413d" : "#49392a";
       ctx.fillRect(door.x, door.y, door.w, door.h);
-      ctx.strokeStyle = unlocked ? "#9b8a64" : "#b47a56";
+      ctx.strokeStyle = unlocked ? "#9b8a64" : maintenanceGate ? "#75a69a" : "#b47a56";
       ctx.lineWidth = 2;
       ctx.strokeRect(door.x + 2, door.y + 2, door.w - 4, door.h - 4);
 
@@ -821,6 +825,13 @@
         ctx.fillRect(centerX - 6, centerY - 5, 12, 10);
       } else {
         ctx.fillRect(centerX - 2, centerY - 9, 4, 18);
+      }
+      if (maintenanceGate) {
+        ctx.fillStyle = unlocked ? "#b1c8b7" : "#8ab5a5";
+        ctx.font = "7px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(unlocked ? "GATE OPEN" : "MAINT. GATE", centerX, door.y - 5);
+        ctx.textAlign = "start";
       }
     });
   }
@@ -1027,6 +1038,42 @@
     ctx.save();
     ctx.translate(creature.x, creature.y + sway);
     ctx.scale(creature.facing, 1);
+    if (LEVEL.number === "03") {
+      ctx.fillStyle = "#050b0b";
+      ctx.beginPath();
+      ctx.ellipse(0, 10, 19, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = chasing ? "#102522" : "#11201e";
+      ctx.beginPath();
+      ctx.moveTo(-14, 12);
+      ctx.lineTo(-16, -5);
+      ctx.quadraticCurveTo(-15, -20, -4, -22);
+      ctx.lineTo(1, -17);
+      ctx.lineTo(7, -24);
+      ctx.quadraticCurveTo(19, -12, 14, 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = chasing ? "#ff725d" : "#83d5c1";
+      ctx.shadowColor = chasing ? "#ff4433" : "#4bc5aa";
+      ctx.shadowBlur = chasing ? 16 : 11;
+      ctx.fillRect(-7, -12, 4, 3);
+      ctx.fillRect(4, -12, 4, 3);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "#182623";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-10, 7);
+      ctx.lineTo(-15 - gait, 17);
+      ctx.moveTo(9, 7);
+      ctx.lineTo(14 + gait, 17);
+      ctx.moveTo(-12, 1);
+      ctx.lineTo(-19, 7 + gait * 0.4);
+      ctx.moveTo(12, 1);
+      ctx.lineTo(19, 7 - gait * 0.4);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
     ctx.fillStyle = "#050606";
     ctx.beginPath();
     ctx.ellipse(0, 10, 17, 7, 0, 0, Math.PI * 2);
@@ -1438,9 +1485,11 @@
         keyCount.textContent = String(found);
         keySlots[found - 1].classList.add("found");
         const remaining = pickups.length - found;
-        const doorUpdate = doors.some((door) => door.requiredKeys === found)
-          ? "A sealed passage clicks open. "
-          : "";
+        const maintenanceGateUnlocked = doors.some((door) =>
+          door.kind === "maintenance" && door.requiredKeys === found);
+        const doorUpdate = maintenanceGateUnlocked
+          ? "The maintenance gate unlocks. "
+          : doors.some((door) => door.requiredKeys === found) ? "A sealed passage clicks open. " : "";
         objective.textContent = found === pickups.length
           ? LEVEL.number === "03"
             ? "All keys connected. Follow the catwalks to the exit."
