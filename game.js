@@ -164,6 +164,16 @@
         { x: 300, y: 205, w: 20, h: 45, requiredKeys: 1 },
         { x: 610, y: 255, w: 20, h: 55, requiredKeys: 2 }
       ],
+      waterSections: [
+        { x: 20, y: 400, w: 280, h: 120 },
+        { x: 320, y: 400, w: 290, h: 120 },
+        { x: 630, y: 400, w: 310, h: 120 }
+      ],
+      safePlatforms: [
+        { x: 54, y: 375, w: 210, h: 95 },
+        { x: 330, y: 375, w: 266, h: 95 },
+        { x: 650, y: 375, w: 274, h: 95 }
+      ],
       roomLabels: [],
       pickups: [
         { x: 160, y: 100, phase: 0.7 },
@@ -229,6 +239,13 @@
   let soundOn = false;
   let audioContext = null;
   let humGain = null;
+  let waterNoiseBuffer = null;
+  let waterNoiseSource = null;
+  let waterNoiseFilter = null;
+  let waterAmbientGain = null;
+  let waterDripOscillator = null;
+  let waterDripGain = null;
+  let waterDripTimer = null;
   const victoryAnimationDuration = 1.35;
 
   function resizeCanvas() {
@@ -254,7 +271,14 @@
     document.getElementById("pauseEyebrow").textContent = `SIGNAL HELD · LEVEL ${LEVEL.number}`;
     document.querySelector(".key-total").textContent = ` / ${pickups.length}`;
     document.getElementById("nextLevelButton").hidden = true;
+    objective.textContent = levelStartObjective();
     updateCamera();
+  }
+
+  function levelStartObjective() {
+    return LEVEL.number === "03"
+      ? `Find ${pickups.length} keys, then escape via raised catwalks. Deep water blocks movement.`
+      : `Find ${pickups.length} keys in ${LEVEL.name}. Unlock the exit.`;
   }
 
   function drawBackground() {
@@ -473,7 +497,15 @@
     water.addColorStop(1, "#091518");
     ctx.fillStyle = water;
     ctx.fillRect(20, 345, W - 40, H - 365);
-    ctx.fillStyle = "#91aaa04d";
+    const deepWater = ctx.createLinearGradient(0, 400, 0, H);
+    deepWater.addColorStop(0, "#10262ccc");
+    deepWater.addColorStop(1, "#071215e8");
+    ctx.fillStyle = deepWater;
+    LEVEL.waterSections.forEach((section) => ctx.fillRect(section.x, section.y, section.w, section.h));
+    ctx.fillStyle = "#b0c9c477";
+    ctx.font = "7px monospace";
+    LEVEL.waterSections.forEach((section) => ctx.fillText("DEEP WATER // CATWALK ONLY", section.x + 8, section.y + 9));
+    ctx.fillStyle = "#91aaa066";
     ctx.fillRect(20, 345, W - 40, 2);
     ctx.strokeStyle = "#71949655";
     ctx.lineWidth = 1;
@@ -483,31 +515,33 @@
       ctx.ellipse(x + Math.sin(elapsed + x) * 4, rippleY, 12 + Math.sin(elapsed * 1.4 + x) * 3, 2, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
-
-    const platforms = [
-      { x: 34, w: 246 },
-      { x: 324, w: 260 },
-      { x: 634, w: 292 }
-    ];
-    platforms.forEach((platform) => {
-      ctx.fillStyle = "#343b38";
-      ctx.fillRect(platform.x, 399, platform.w, 14);
-      ctx.fillStyle = "#70766a";
-      ctx.fillRect(platform.x, 398, platform.w, 3);
-      ctx.fillStyle = "#171e1d";
-      for (let x = platform.x + 14; x < platform.x + platform.w; x += 32) {
-        ctx.fillRect(x, 403, 2, 9);
-      }
-      ctx.strokeStyle = "#555d54";
-      ctx.lineWidth = 2;
+    ctx.strokeStyle = "#8ab5b055";
+    for (let x = 56; x < W - 32; x += 94) {
+      const rippleY = 418 + Math.sin(elapsed * 1.7 + x * 0.04) * 4;
       ctx.beginPath();
-      ctx.moveTo(platform.x + 4, 394);
-      ctx.lineTo(platform.x + platform.w - 4, 394);
+      ctx.ellipse(x, rippleY, 16, 3, 0, 0, Math.PI * 2);
       ctx.stroke();
-      for (let x = platform.x + 12; x < platform.x + platform.w; x += 62) {
-        ctx.fillStyle = "#4c514a";
-        ctx.fillRect(x, 414, 5, 24);
+    }
+
+    LEVEL.safePlatforms.forEach((platform) => {
+      ctx.fillStyle = "#303a38";
+      ctx.fillRect(platform.x, platform.y, platform.w, platform.h);
+      ctx.fillStyle = "#68746c";
+      ctx.fillRect(platform.x, platform.y, platform.w, 3);
+      ctx.strokeStyle = "#151d1d";
+      ctx.lineWidth = 1;
+      for (let x = platform.x + 13; x < platform.x + platform.w; x += 24) {
+        ctx.beginPath();
+        ctx.moveTo(x, platform.y + 5);
+        ctx.lineTo(x, platform.y + platform.h - 3);
+        ctx.stroke();
       }
+      ctx.strokeStyle = "#77817a";
+      ctx.beginPath();
+      ctx.moveTo(platform.x + 2, platform.y + platform.h - 2);
+      ctx.lineTo(platform.x + platform.w - 2, platform.y + platform.h - 2);
+      ctx.stroke();
+      ctx.strokeRect(platform.x + 2, platform.y + 2, platform.w - 4, platform.h - 4);
     });
 
     ctx.fillStyle = "#1b2526";
@@ -1116,6 +1150,18 @@
     return dx * dx + dy * dy < radius * radius;
   }
 
+  function waterBlocks(x, y, radius) {
+    if (LEVEL.number !== "03") return false;
+    const overlapsDeepWater = LEVEL.waterSections.some((section) =>
+      circleIntersectsRect(x, y, radius, section.x, section.y, section.w, section.h));
+    if (!overlapsDeepWater) return false;
+    return !LEVEL.safePlatforms.some((platform) =>
+      x - radius >= platform.x
+      && x + radius <= platform.x + platform.w
+      && y - radius >= platform.y
+      && y + radius <= platform.y + platform.h);
+  }
+
   function collides(x, y) {
     const r = player.radius;
     if (x < mapBounds.left || x > mapBounds.right || y < mapBounds.top || y > mapBounds.bottom) return true;
@@ -1124,9 +1170,10 @@
     const hitsWalls = walls.some((wall) => circleIntersectsRect(x, y, r, wall.x, wall.y, wall.w, wall.h));
     const hitsInteriorDoor = doors.some((door) => !doorIsUnlocked(door)
       && circleIntersectsRect(x, y, r, door.x, door.y, door.w, door.h));
+    const hitsDeepWater = waterBlocks(x, y, r);
     const doorLocked = !exitIsUnlocked();
     const hitsLockedDoor = doorLocked && circleIntersectsRect(x, y, r, exit.x - 4, exit.y, exit.width + 8, exit.height);
-    return hitsFurniture || hitsWalls || hitsInteriorDoor || hitsLockedDoor;
+    return hitsFurniture || hitsWalls || hitsInteriorDoor || hitsDeepWater || hitsLockedDoor;
   }
 
   function creatureCollides(x, y) {
@@ -1137,9 +1184,10 @@
     const hitsWalls = walls.some((wall) => circleIntersectsRect(x, y, r, wall.x, wall.y, wall.w, wall.h));
     const hitsInteriorDoor = doors.some((door) => !doorIsUnlocked(door)
       && circleIntersectsRect(x, y, r, door.x, door.y, door.w, door.h));
+    const hitsDeepWater = waterBlocks(x, y, r);
     const doorLocked = !exitIsUnlocked();
     const hitsLockedDoor = doorLocked && circleIntersectsRect(x, y, r, exit.x - 4, exit.y, exit.width + 8, exit.height);
-    return hitsFurniture || hitsWalls || hitsInteriorDoor || hitsLockedDoor;
+    return hitsFurniture || hitsWalls || hitsInteriorDoor || hitsDeepWater || hitsLockedDoor;
   }
 
   function moveCreatureToward(targetX, targetY, distance) {
@@ -1394,8 +1442,10 @@
           ? "A sealed passage clicks open. "
           : "";
         objective.textContent = found === pickups.length
-          ? "All keys connected. Exit unlocked; reach the door."
-          : `${doorUpdate}${remaining} key${remaining === 1 ? "" : "s"} still hidden in the dark.`;
+          ? LEVEL.number === "03"
+            ? "All keys connected. Follow the catwalks to the exit."
+            : "All keys connected. Exit unlocked; reach the door."
+          : `${doorUpdate}${remaining} key${remaining === 1 ? "" : "s"} still hidden in the dark.${LEVEL.number === "03" ? " Stay on raised platforms." : ""}`;
       }
     });
     if (exitIsUnlocked()
@@ -1490,7 +1540,7 @@
     overlay.classList.add("hidden");
     syncPauseControls();
     statusText.textContent = characterLoadError ? "CHARACTER SAVE ISSUE" : "SIGNAL UNSTABLE";
-    objective.textContent = `Find ${pickups.length} keys in ${LEVEL.name}. Unlock the exit.`;
+    objective.textContent = levelStartObjective();
     if (soundOn) startHum();
   }
 
@@ -1513,7 +1563,7 @@
     overlay.classList.add("hidden");
     syncPauseControls();
     statusText.textContent = characterLoadError ? "CHARACTER SAVE ISSUE" : "SIGNAL UNSTABLE";
-    objective.textContent = `Find ${pickups.length} keys in ${LEVEL.name}. Unlock the exit.`;
+    objective.textContent = levelStartObjective();
     if (soundOn) startHum();
   }
 
@@ -1524,7 +1574,7 @@
     victoryTime = -1;
     victoryShown = false;
     clearInputs();
-    objective.textContent = `Find ${pickups.length} keys in ${LEVEL.name}. Unlock the exit.`;
+    objective.textContent = levelStartObjective();
     statusText.textContent = "SIGNAL UNSTABLE";
     showPage("mainMenu");
   }
@@ -1573,10 +1623,74 @@
     }
     if (audioContext.state === "suspended") audioContext.resume();
     humGain.gain.setTargetAtTime(0.012, audioContext.currentTime, 0.15);
+    startWaterAudio();
   }
 
   function stopHum() {
     if (audioContext && humGain) humGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.1);
+    if (!audioContext || !waterAmbientGain) return;
+    const now = audioContext.currentTime;
+    waterAmbientGain.gain.setTargetAtTime(0, now, 0.12);
+    waterDripGain.gain.setTargetAtTime(0.0001, now, 0.08);
+    if (waterDripTimer !== null) {
+      window.clearInterval(waterDripTimer);
+      waterDripTimer = null;
+    }
+    if (waterNoiseSource) {
+      waterNoiseSource.stop(now + 0.2);
+      waterNoiseSource = null;
+    }
+  }
+
+  function startWaterAudio() {
+    if (LEVEL.number !== "03" || !audioContext) return;
+    if (!waterAmbientGain) {
+      waterNoiseBuffer = audioContext.createBuffer(1, audioContext.sampleRate, audioContext.sampleRate);
+      const noise = waterNoiseBuffer.getChannelData(0);
+      let seed = 1931;
+      for (let i = 0; i < noise.length; i += 1) {
+        seed = (seed * 16807) % 2147483647;
+        noise[i] = (seed / 1073741823.5 - 1) * 0.35;
+      }
+      waterNoiseFilter = audioContext.createBiquadFilter();
+      waterNoiseFilter.type = "lowpass";
+      waterNoiseFilter.frequency.value = 380;
+      waterAmbientGain = audioContext.createGain();
+      waterAmbientGain.gain.value = 0;
+      waterNoiseFilter.connect(waterAmbientGain);
+      waterAmbientGain.connect(audioContext.destination);
+
+      waterDripOscillator = audioContext.createOscillator();
+      waterDripOscillator.type = "sine";
+      waterDripOscillator.frequency.value = 620;
+      waterDripGain = audioContext.createGain();
+      waterDripGain.gain.value = 0.0001;
+      waterDripOscillator.connect(waterDripGain);
+      waterDripGain.connect(audioContext.destination);
+      waterDripOscillator.start();
+    }
+    if (!waterNoiseSource) {
+      waterNoiseSource = audioContext.createBufferSource();
+      waterNoiseSource.buffer = waterNoiseBuffer;
+      waterNoiseSource.loop = true;
+      waterNoiseSource.connect(waterNoiseFilter);
+      waterNoiseSource.start();
+    }
+    const now = audioContext.currentTime;
+    waterAmbientGain.gain.setTargetAtTime(0.008, now, 0.2);
+    if (waterDripTimer === null) {
+      playWaterDrip();
+      waterDripTimer = window.setInterval(playWaterDrip, 4200);
+    }
+  }
+
+  function playWaterDrip() {
+    if (!audioContext || !waterDripGain || !soundOn) return;
+    const now = audioContext.currentTime;
+    waterDripGain.gain.cancelScheduledValues(now);
+    waterDripGain.gain.setValueAtTime(0.0001, now);
+    waterDripGain.gain.exponentialRampToValueAtTime(0.012, now + 0.025);
+    waterDripGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
   }
 
   window.addEventListener("keydown", (event) => {
