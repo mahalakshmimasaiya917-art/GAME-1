@@ -35,9 +35,16 @@
       titlePrimary: "BASEMENT",
       titleEmphasis: "TRAINING",
       description: "Three keys. One locked way out.",
+      width: W,
+      height: H,
+      darkness: 0.83,
+      lightRadius: 270,
       playerStart: { x: 118, y: 440 },
       exit: { x: 862, y: 91, width: 54, height: 88 },
       creature: { x: 420, y: 318, patrolY: 318, minX: 420, maxX: 530, patrolSpeed: 43, chaseSpeed: 104 },
+      walls: [],
+      doors: [],
+      roomLabels: [],
       pickups: [
         { x: 327, y: 139, phase: 0.1 },
         { x: 584, y: 399, phase: 2.2 },
@@ -54,32 +61,67 @@
     },
     "02": {
       number: "02",
-      name: "Boiler Hall",
-      subtitle: "BOILER HALL",
-      titlePrimary: "BOILER",
-      titleEmphasis: "HALL",
-      description: "The service passage is worse. Find three keys and get out.",
-      playerStart: { x: 118, y: 440 },
-      exit: { x: 862, y: 91, width: 54, height: 88 },
-      creature: { x: 455, y: 313, patrolY: 313, minX: 414, maxX: 557, patrolSpeed: 48, chaseSpeed: 112 },
+      name: "Dangerous Basement",
+      subtitle: "DANGER BELOW",
+      titlePrimary: "DANGEROUS",
+      titleEmphasis: "BASEMENT",
+      description: "The basement runs deeper here. Find three keys and escape.",
+      width: 1536,
+      height: 960,
+      darkness: 0.9,
+      lightRadius: 215,
+      playerStart: { x: 110, y: 780 },
+      exit: { x: 1410, y: 82, width: 54, height: 88 },
+      creature: { x: 650, y: 245, patrolY: 245, minX: 560, maxX: 900, patrolSpeed: 48, chaseSpeed: 112 },
+      walls: [
+        { x: 32, y: 350, w: 220, h: 24 },
+        { x: 320, y: 350, w: 140, h: 24 },
+        { x: 460, y: 0, w: 28, h: 340 },
+        { x: 460, y: 410, w: 28, h: 550 },
+        { x: 488, y: 450, w: 212, h: 24 },
+        { x: 780, y: 450, w: 240, h: 24 },
+        { x: 1020, y: 0, w: 28, h: 350 },
+        { x: 1020, y: 420, w: 28, h: 540 }
+      ],
+      doors: [
+        { x: 700, y: 450, w: 80, h: 24, requiredKeys: 1 },
+        { x: 1020, y: 350, w: 28, h: 70, requiredKeys: 2 }
+      ],
+      roomLabels: [
+        { x: 76, y: 748, text: "SOUTH CELLAR" },
+        { x: 74, y: 305, text: "NORTH STORAGE" },
+        { x: 536, y: 90, text: "OLD PUMP ROOM" },
+        { x: 536, y: 525, text: "LOWER SERVICE ROOM" },
+        { x: 1080, y: 230, text: "DANGEROUS BASEMENT" },
+        { x: 1255, y: 220, text: "EXIT HALL" }
+      ],
       pickups: [
-        { x: 343, y: 220, phase: 1.1 },
-        { x: 560, y: 434, phase: 3.2 },
-        { x: 835, y: 350, phase: 5.1 }
+        { x: 350, y: 150, phase: 1.1 },
+        { x: 850, y: 700, phase: 3.2 },
+        { x: 1190, y: 175, phase: 5.1 }
       ],
       obstacles: [
-        { x: 155, y: 154, w: 132, h: 48, type: "shelf" },
-        { x: 365, y: 148, w: 100, h: 62, type: "crate" },
-        { x: 652, y: 106, w: 82, h: 106, type: "tank" },
-        { x: 228, y: 319, w: 106, h: 58, type: "crate" },
-        { x: 494, y: 354, w: 133, h: 42, type: "shelf" },
-        { x: 727, y: 253, w: 90, h: 65, type: "crate" }
+        { x: 132, y: 210, w: 116, h: 44, type: "shelf" },
+        { x: 303, y: 610, w: 88, h: 62, type: "crate" },
+        { x: 366, y: 500, w: 72, h: 105, type: "tank" },
+        { x: 590, y: 160, w: 104, h: 68, type: "crate" },
+        { x: 822, y: 150, w: 120, h: 42, type: "shelf" },
+        { x: 846, y: 300, w: 76, h: 62, type: "crate" },
+        { x: 548, y: 610, w: 132, h: 44, type: "shelf" },
+        { x: 900, y: 545, w: 74, h: 128, type: "tank" },
+        { x: 786, y: 805, w: 104, h: 68, type: "crate" },
+        { x: 1110, y: 520, w: 104, h: 72, type: "crate" },
+        { x: 1320, y: 260, w: 78, h: 124, type: "tank" },
+        { x: 1140, y: 330, w: 122, h: 44, type: "shelf" }
       ]
     }
   };
   const requestedLevel = new URLSearchParams(window.location.search).get("level");
   const LEVEL = requestedLevel === "2" ? levelDefinitions["02"] : levelDefinitions["01"];
-  const mapBounds = { left: 32, right: W - 32, top: 35, bottom: H - 30 };
+  const mapWidth = LEVEL.width;
+  const mapHeight = LEVEL.height;
+  const mapBounds = { left: 32, right: mapWidth - 32, top: 35, bottom: mapHeight - 30 };
+  const camera = { x: 0, y: 0 };
   const characterLoad = window.BasementCharacter.load();
   let selectedCharacter = characterLoad.character;
   let characterLoadError = characterLoad.error;
@@ -102,6 +144,8 @@
   };
   const pickups = LEVEL.pickups.map((item) => ({ ...item, found: false }));
   const obstacles = LEVEL.obstacles;
+  const walls = LEVEL.walls;
+  const doors = LEVEL.doors;
 
   let running = false;
   let paused = false;
@@ -135,9 +179,15 @@
     document.getElementById("pauseEyebrow").textContent = `SIGNAL HELD · LEVEL ${LEVEL.number}`;
     document.querySelector(".key-total").textContent = ` / ${pickups.length}`;
     document.getElementById("nextLevelButton").hidden = true;
+    updateCamera();
   }
 
   function drawBackground() {
+    if (LEVEL.number === "02") {
+      drawExpandedBackground();
+      return;
+    }
+
     const bg = ctx.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, "#252421");
     bg.addColorStop(0.56, "#25231f");
@@ -226,6 +276,110 @@
     ctx.beginPath();
     ctx.arc(628, 82, 6, 0, Math.PI * 2);
     ctx.stroke();
+  }
+
+  function drawExpandedBackground() {
+    const bg = ctx.createLinearGradient(0, 0, 0, mapHeight);
+    bg.addColorStop(0, "#1b1c1a");
+    bg.addColorStop(0.42, "#171917");
+    bg.addColorStop(1, "#0b0e0e");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, mapWidth, mapHeight);
+
+    ctx.strokeStyle = "#292c29";
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= mapWidth; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, mapHeight);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= mapHeight; y += 48) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(mapWidth, y);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "#252824";
+    for (let x = -250; x < mapWidth + 300; x += 72) {
+      ctx.beginPath();
+      ctx.moveTo(mapWidth / 2, mapHeight / 2);
+      ctx.lineTo(x, mapHeight);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = "#101312";
+    ctx.fillRect(0, 0, mapWidth, 20);
+    ctx.fillRect(0, mapHeight - 20, mapWidth, 20);
+    ctx.fillRect(0, 0, 20, mapHeight);
+    ctx.fillRect(mapWidth - 20, 0, 20, mapHeight);
+    ctx.strokeStyle = "#514b40";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(20, 20, mapWidth - 40, mapHeight - 40);
+
+    for (let x = 140; x < mapWidth - 120; x += 360) {
+      const flicker = 0.32 + Math.sin(elapsed * 11 + x) * 0.025;
+      ctx.save();
+      ctx.globalAlpha = flicker;
+      ctx.shadowColor = "#c7b995";
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = "#82785f";
+      ctx.fillRect(x, 42, 84, 4);
+      ctx.restore();
+
+      ctx.strokeStyle = "#504a3e";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(x + 110, 0);
+      ctx.lineTo(x + 110, 58);
+      ctx.lineTo(x + 132, 78);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = "#565044";
+    ctx.font = "10px monospace";
+    LEVEL.roomLabels.forEach((room) => ctx.fillText(room.text, room.x, room.y));
+  }
+
+  function drawWalls() {
+    walls.forEach((wall) => {
+      ctx.fillStyle = "#111413";
+      ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+      ctx.fillStyle = "#3e3a32";
+      ctx.fillRect(wall.x, wall.y, wall.w, 5);
+      ctx.fillStyle = "#242724";
+      ctx.fillRect(wall.x + 5, wall.y + 5, Math.max(0, wall.w - 10), Math.max(0, wall.h - 10));
+      ctx.strokeStyle = "#554d3e";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(wall.x + 1, wall.y + 1, wall.w - 2, wall.h - 2);
+    });
+  }
+
+  function doorIsUnlocked(door) {
+    return pickups.filter((item) => item.found).length >= door.requiredKeys;
+  }
+
+  function drawDoors() {
+    doors.forEach((door) => {
+      const unlocked = doorIsUnlocked(door);
+      ctx.fillStyle = unlocked ? "#25251e" : "#49392a";
+      ctx.fillRect(door.x, door.y, door.w, door.h);
+      ctx.strokeStyle = unlocked ? "#9b8a64" : "#b47a56";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(door.x + 2, door.y + 2, door.w - 4, door.h - 4);
+
+      const centerX = door.x + door.w / 2;
+      const centerY = door.y + door.h / 2;
+      ctx.fillStyle = unlocked ? "#9a8d6a" : "#d1a26d";
+      if (!unlocked) {
+        ctx.beginPath();
+        ctx.arc(centerX, centerY - 5, 5, Math.PI, 0);
+        ctx.stroke();
+        ctx.fillRect(centerX - 6, centerY - 5, 12, 10);
+      } else {
+        ctx.fillRect(centerX - 2, centerY - 9, 4, 18);
+      }
+    });
   }
 
   function drawObstacle(item) {
@@ -386,33 +540,40 @@
 
   function drawDarkness() {
     const dctx = darknessContext;
+    const lightX = player.x - camera.x;
+    const lightY = player.y - camera.y;
     dctx.clearRect(0, 0, W, H);
-    dctx.fillStyle = "rgba(0, 0, 0, 0.83)";
+    dctx.fillStyle = `rgba(0, 0, 0, ${LEVEL.darkness})`;
     dctx.fillRect(0, 0, W, H);
     const flicker = running ? 0.93 + Math.sin(elapsed * 16) * 0.018 : 0.98;
-    const light = dctx.createRadialGradient(player.x, player.y, 30, player.x, player.y, 260 * flicker);
+    const light = dctx.createRadialGradient(lightX, lightY, 30, lightX, lightY, LEVEL.lightRadius * flicker);
     light.addColorStop(0, "rgba(0, 0, 0, 0.98)");
     light.addColorStop(0.45, "rgba(0, 0, 0, 0.8)");
     light.addColorStop(1, "rgba(0, 0, 0, 0)");
     dctx.globalCompositeOperation = "destination-out";
     dctx.fillStyle = light;
     dctx.beginPath();
-    dctx.arc(player.x, player.y, 270 * flicker, 0, Math.PI * 2);
+    dctx.arc(lightX, lightY, LEVEL.lightRadius * flicker, 0, Math.PI * 2);
     dctx.fill();
     dctx.globalCompositeOperation = "source-over";
-    ctx.drawImage(darknessCanvas, 0, 0);
+    ctx.drawImage(darknessCanvas, camera.x, camera.y);
   }
 
   function draw() {
     if (!ctx) return;
     ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(-camera.x, -camera.y);
     drawBackground();
-    drawExit();
+    drawWalls();
     obstacles.forEach(drawObstacle);
+    drawExit();
+    drawDoors();
     drawPickups();
     drawCreature();
     drawPlayer();
     drawDarkness();
+    ctx.restore();
     if (running) {
       const threat = Math.max(0, Math.sin(elapsed * 0.63 - 1.7)) * 0.08;
       if (threat > 0) {
@@ -420,6 +581,11 @@
         ctx.fillRect(0, 0, W, H);
       }
     }
+  }
+
+  function updateCamera() {
+    camera.x = Math.max(0, Math.min(mapWidth - W, player.x - W / 2));
+    camera.y = Math.max(0, Math.min(mapHeight - H, player.y - H / 2));
   }
 
   function circleIntersectsRect(x, y, radius, rectX, rectY, width, height) {
@@ -437,9 +603,12 @@
       const top = item.type === "shelf" ? item.y - 17 : item.y;
       return circleIntersectsRect(x, y, r, item.x, top, item.w, item.y + item.h - top);
     });
+    const hitsWalls = walls.some((wall) => circleIntersectsRect(x, y, r, wall.x, wall.y, wall.w, wall.h));
+    const hitsInteriorDoor = doors.some((door) => !doorIsUnlocked(door)
+      && circleIntersectsRect(x, y, r, door.x, door.y, door.w, door.h));
     const doorLocked = !allKeysCollected();
     const hitsLockedDoor = doorLocked && circleIntersectsRect(x, y, r, exit.x - 4, exit.y, exit.width + 8, exit.height);
-    return hitsFurniture || hitsLockedDoor;
+    return hitsFurniture || hitsWalls || hitsInteriorDoor || hitsLockedDoor;
   }
 
   function creatureCollides(x, y) {
@@ -449,9 +618,12 @@
       const top = item.type === "shelf" ? item.y - 17 : item.y;
       return circleIntersectsRect(x, y, r, item.x, top, item.w, item.y + item.h - top);
     });
+    const hitsWalls = walls.some((wall) => circleIntersectsRect(x, y, r, wall.x, wall.y, wall.w, wall.h));
+    const hitsInteriorDoor = doors.some((door) => !doorIsUnlocked(door)
+      && circleIntersectsRect(x, y, r, door.x, door.y, door.w, door.h));
     const doorLocked = !allKeysCollected();
     const hitsLockedDoor = doorLocked && circleIntersectsRect(x, y, r, exit.x - 4, exit.y, exit.width + 8, exit.height);
-    return hitsFurniture || hitsLockedDoor;
+    return hitsFurniture || hitsWalls || hitsInteriorDoor || hitsLockedDoor;
   }
 
   function moveCreatureToward(targetX, targetY, distance) {
@@ -609,9 +781,13 @@
         const found = pickups.filter((pickup) => pickup.found).length;
         keyCount.textContent = String(found);
         keySlots[found - 1].classList.add("found");
+        const remaining = pickups.length - found;
+        const doorUpdate = LEVEL.number === "02" && found < 3
+          ? `The ${found === 1 ? "first" : "second"} inner door unlocks. `
+          : "";
         objective.textContent = found === pickups.length
           ? "All keys connected. The exit is unlocked."
-          : `${pickups.length - found} key${pickups.length - found === 1 ? "" : "s"} still hidden in the dark.`;
+          : `${doorUpdate}${remaining} key${remaining === 1 ? "" : "s"} still hidden in the dark.`;
       }
     });
     if (allKeysCollected()
@@ -622,7 +798,7 @@
       endingTitle.innerHTML = `LEVEL ${LEVEL.number}<br><em>COMPLETE.</em>`;
       endingCopy.textContent = LEVEL.number === "01"
         ? "The keys release the lock and the exit swings open. You made it out of the basement."
-        : "The keys release the boiler hall exit. You have escaped this floor.";
+        : "The keys release the final lock. You escape the dangerous basement and return to the surface.";
       endingEyebrow.textContent = `LEVEL ${LEVEL.number} · RUN COMPLETE`;
       startButton.hidden = LEVEL.number === "01";
       startButton.innerHTML = `REPLAY LEVEL ${LEVEL.number} <span>→</span>`;
@@ -637,6 +813,7 @@
     const delta = Math.min((time - (lastTime || time)) / 1000, 0.05);
     lastTime = time;
     updateGame(delta);
+    updateCamera();
     draw();
     requestAnimationFrame(frame);
   }
@@ -757,6 +934,7 @@
     keyCount.textContent = "0";
     keySlots.forEach((slot) => slot.classList.remove("found"));
     elapsed = 0;
+    updateCamera();
   }
 
   function startHum() {
