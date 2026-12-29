@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090b0d">
-  <meta name="description" content="Level 1: Basement Training — find the keys and unlock your way out.">
-  <title>Level 1: Basement Training · G0231</title>
+  <meta name="description" content="Find the keys and unlock your way out in G0231: Basement Escape.">
+  <title>G0231: Basement Escape</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -26,7 +26,7 @@
       <div class="canvas-wrap">
         <canvas id="game" width="960" height="540" aria-label="Level 1: Basement Training. Use WASD, arrow keys, or mobile controls to move."></canvas>
         <div class="vignette" aria-hidden="true"></div>
-        <div class="game-title" aria-hidden="true"><span>LEVEL 01 · TRAINING</span><strong>BASEMENT TRAINING</strong></div>
+        <div class="game-title" aria-hidden="true"><span id="levelSubtitle">LEVEL 01 · TRAINING</span><strong id="levelName">BASEMENT TRAINING</strong></div>
         <div class="hud" aria-live="polite">
           <div class="hud-label">HIDDEN KEYS</div>
           <div class="key-count"><span id="keyCount">0</span><span class="key-total"> / 3</span></div>
@@ -40,9 +40,9 @@
         <div class="overlay" id="overlay">
           <div class="menu-screen overlay-page" id="mainMenu">
             <div class="menu-brand">
-              <span class="eyebrow">G0231 · LEVEL 01 BRIEFING</span>
-              <h1>BASEMENT<br><em>TRAINING</em></h1>
-              <p>Three keys. One locked way out.</p>
+              <span class="eyebrow" id="menuEyebrow">G0231 · LEVEL 01 BRIEFING</span>
+              <h1><span id="menuTitlePrimary">BASEMENT</span><br><em id="menuTitleEmphasis">TRAINING</em></h1>
+              <p id="menuDescription">Three keys. One locked way out.</p>
             </div>
             <nav class="menu-actions" aria-label="Main menu">
               <button class="menu-button menu-button-primary" id="playButton" type="button"><span>01</span> PLAY <b>→</b></button>
@@ -74,7 +74,7 @@
             </div>
           </section>
           <section class="overlay-card overlay-page" id="pausePage" hidden>
-            <span class="eyebrow">SIGNAL HELD · LEVEL 01</span>
+            <span class="eyebrow" id="pauseEyebrow">SIGNAL HELD · LEVEL 01</span>
             <h2>TAKE A <em>BREATH.</em></h2>
             <p>The basement is paused. The creature will wait until you move again.</p>
             <div class="page-actions pause-actions">
@@ -90,6 +90,7 @@
             <div class="page-actions">
               <button class="quiet-button" id="endingMenuButton" type="button">MAIN MENU</button>
               <button class="primary-button" id="startButton" type="button">PLAY AGAIN <span>→</span></button>
+              <button class="primary-button" id="nextLevelButton" type="button" hidden>NEXT LEVEL 02 <span>→</span></button>
             </div>
           </div>
         </div>
@@ -97,7 +98,7 @@
       <footer class="statusbar">
         <div><span class="status-light"></span><span id="statusText">SIGNAL UNSTABLE</span></div>
         <div class="desktop-hint">WASD / ARROWS <span>—</span> MOVE</div>
-        <div>LEVEL <strong>01</strong></div>
+        <div>LEVEL <strong id="footerLevelNumber">01</strong></div>
       </footer>
     </section>
 
