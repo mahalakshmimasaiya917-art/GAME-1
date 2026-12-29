@@ -25,6 +25,8 @@
   const threatWarning = document.getElementById("threatWarning");
   const threatMessage = document.getElementById("threatMessage");
   const threatTip = document.getElementById("threatTip");
+  const hazardWarning = document.getElementById("hazardWarning");
+  const hazardMessage = document.getElementById("hazardMessage");
   const W = 960;
   const H = 540;
   const levelDefinitions = {
@@ -72,14 +74,14 @@
       description: "The basement runs deeper here. Find three keys and escape.",
       width: 1536,
       height: 960,
-      darkness: 0.9,
-      lightRadius: 215,
+      darkness: 0.92,
+      lightRadius: 195,
       playerStart: { x: 110, y: 780 },
       exit: { x: 1410, y: 82, width: 54, height: 88 },
       creature: {
         x: 560, y: 255, patrolY: 255, minX: 560, maxX: 980,
-        patrolSpeed: 52, chaseSpeed: 126, detectionRange: 285, loseRange: 390,
-        lostSightTimeout: 2.4, captureGrace: 1.15,
+        patrolSpeed: 52, chaseSpeed: 128, detectionRange: 300, loseRange: 410,
+        lostSightTimeout: 2.1, captureGrace: 1.05,
         patrolPoints: [{ x: 560, y: 255 }, { x: 980, y: 255 }]
       },
       walls: [
@@ -105,9 +107,9 @@
         { x: 1255, y: 220, text: "EXIT HALL" }
       ],
       pickups: [
-        { x: 350, y: 150, phase: 1.1 },
-        { x: 850, y: 700, phase: 3.2 },
-        { x: 1190, y: 175, phase: 5.1 }
+        { x: 370, y: 280, phase: 1.1 },
+        { x: 950, y: 735, phase: 3.2 },
+        { x: 1458, y: 205, phase: 5.1 }
       ],
       obstacles: [
         { x: 132, y: 210, w: 116, h: 44, type: "shelf" },
@@ -124,9 +126,10 @@
         { x: 1140, y: 330, w: 122, h: 44, type: "shelf" }
       ],
       movingObstacles: [
-        { x: 170, y: 520, w: 130, h: 34, type: "shelf", axis: "x", amplitude: 55, frequency: 0.65, speed: 36, phase: 0 },
-        { x: 710, y: 565, w: 72, h: 90, type: "machine", axis: "y", amplitude: 65, frequency: 0.8, speed: 52, phase: 0.4 },
-        { x: 1255, y: 420, w: 120, h: 56, type: "crate", axis: "x", amplitude: 60, frequency: 0.55, speed: 34, phase: 2.2 }
+        { x: 170, y: 520, w: 130, h: 34, type: "shelf", axis: "x", amplitude: 62, frequency: 0.8, speed: 48, phase: 0, warningLabel: "SLIDING SHELF", warningRange: 145 },
+        { x: 710, y: 565, w: 72, h: 90, type: "machine", axis: "y", amplitude: 78, frequency: 0.95, speed: 70, phase: 0.4, warningLabel: "PRESS MACHINERY", warningRange: 155 },
+        { x: 1255, y: 420, w: 120, h: 56, type: "crate", axis: "x", amplitude: 75, frequency: 0.68, speed: 50, phase: 2.2, warningLabel: "ROLLING CARGO", warningRange: 160 },
+        { x: 570, y: 295, w: 96, h: 58, type: "machine", axis: "x", amplitude: 52, frequency: 0.72, speed: 42, phase: 1.3, warningLabel: "SLIDING PRESS", warningRange: 145 }
       ]
     }
   };
@@ -375,6 +378,45 @@
     });
   }
 
+  function drawHazardWarnings() {
+    movingObstacles.forEach((item) => {
+      const zone = item.axis === "x"
+        ? {
+          x: item.baseX - item.amplitude - 12,
+          y: item.baseY - 24,
+          w: item.w + item.amplitude * 2 + 24,
+          h: item.h + 48
+        }
+        : {
+          x: item.baseX - 22,
+          y: item.baseY - item.amplitude - 12,
+          w: item.w + 44,
+          h: item.h + item.amplitude * 2 + 24
+        };
+      ctx.save();
+      ctx.fillStyle = "#b8783020";
+      ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
+      ctx.beginPath();
+      ctx.rect(zone.x, zone.y, zone.w, zone.h);
+      ctx.clip();
+      ctx.strokeStyle = "#d39a4e55";
+      ctx.lineWidth = 2;
+      for (let x = zone.x - zone.h; x < zone.x + zone.w; x += 22) {
+        ctx.beginPath();
+        ctx.moveTo(x, zone.y + zone.h);
+        ctx.lineTo(x + zone.h, zone.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle = "#c18a4a77";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(zone.x, zone.y, zone.w, zone.h);
+      ctx.fillStyle = "#d3a25d";
+      ctx.font = "8px monospace";
+      ctx.fillText(`CAUTION // ${item.warningLabel}`, zone.x + 5, zone.y + 11);
+    });
+  }
+
   function doorIsUnlocked(door) {
     return pickups.filter((item) => item.found).length >= door.requiredKeys;
   }
@@ -472,6 +514,33 @@
       ctx.restore();
       drawObstacle(item);
     });
+  }
+
+  function distanceToRect(x, y, rect) {
+    const closestX = Math.max(rect.x, Math.min(x, rect.x + rect.w));
+    const closestY = Math.max(rect.y, Math.min(y, rect.y + rect.h));
+    return Math.hypot(x - closestX, y - closestY);
+  }
+
+  function updateHazardWarning() {
+    if (LEVEL.number !== "02" || !running || paused || finished) {
+      hazardWarning.hidden = true;
+      return;
+    }
+    let nearest = null;
+    let nearestDistance = Infinity;
+    movingObstacles.forEach((item) => {
+      const distance = distanceToRect(player.x, player.y, obstacleBounds(item));
+      if (distance <= item.warningRange && distance < nearestDistance) {
+        nearest = item;
+        nearestDistance = distance;
+      }
+    });
+    hazardWarning.hidden = !nearest;
+    if (nearest) {
+      const message = `${nearest.warningLabel} AHEAD — KEEP CLEAR`;
+      if (hazardMessage.textContent !== message) hazardMessage.textContent = message;
+    }
   }
 
   function drawDoors() {
@@ -711,6 +780,7 @@
     ctx.translate(-camera.x, -camera.y);
     drawBackground();
     drawWalls();
+    drawHazardWarnings();
     obstacles.forEach(drawObstacle);
     drawMovingObstacles();
     drawExit();
@@ -958,6 +1028,7 @@
     elapsed += delta;
     updateMovingObstacles(delta);
     movePlayer(delta);
+    updateHazardWarning();
     if (updateCreature(delta)) {
       finished = true;
       running = false;
@@ -968,6 +1039,7 @@
       startButton.innerHTML = "TRY AGAIN <span>→</span>";
       document.getElementById("nextLevelButton").hidden = true;
       threatWarning.hidden = true;
+      hazardWarning.hidden = true;
       showPage("endingPage");
       statusText.textContent = "SIGNAL LOST";
       return;
@@ -1001,6 +1073,7 @@
       startButton.innerHTML = `REPLAY LEVEL ${LEVEL.number} <span>→</span>`;
       document.getElementById("nextLevelButton").hidden = LEVEL.number !== "01";
       threatWarning.hidden = true;
+      hazardWarning.hidden = true;
       showPage("endingPage");
       statusText.textContent = `LEVEL ${LEVEL.number} COMPLETE`;
     }
@@ -1041,6 +1114,7 @@
     if (!running || finished || paused) return;
     paused = true;
     clearInputs();
+    hazardWarning.hidden = true;
     lastTime = 0;
     syncPauseControls();
     statusText.textContent = "PAUSED";
@@ -1130,6 +1204,7 @@
     creature.lastKnownY = creature.y;
     creature.patrolIndex = 1;
     threatWarning.hidden = true;
+    hazardWarning.hidden = true;
     threatWarning.classList.remove("urgent");
     pickups.forEach((item) => { item.found = false; });
     keyCount.textContent = "0";
