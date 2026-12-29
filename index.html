@@ -69,10 +69,30 @@
               <button class="menu-button menu-button-primary" id="playButton" type="button"><span>01</span> PLAY <b>→</b></button>
               <a class="menu-button" href="tutorial.html"><span>02</span> HOW TO SURVIVE <b>↗</b></a>
               <a class="menu-button" href="character.html"><span>03</span> YOUR SURVIVOR <b>↗</b></a>
-              <button class="menu-button" data-page="settingsPage" type="button"><span>04</span> SETTINGS <b>↗</b></button>
-              <button class="menu-button menu-button-exit" data-page="exitPage" type="button"><span>05</span> LEAVE THE HOUSE <b>↗</b></button>
+              <button class="menu-button" data-page="levelsPage" type="button"><span>04</span> CHAPTERS <b>↗</b></button>
+              <button class="menu-button" data-page="settingsPage" type="button"><span>05</span> SETTINGS <b>↗</b></button>
+              <button class="menu-button menu-button-exit" data-page="exitPage" type="button"><span>06</span> LEAVE THE HOUSE <b>↗</b></button>
             </nav>
-            <div class="menu-footnote"><span class="live-dot"></span> NO ONE CAN HEAR YOU DOWN HERE</div>
+            <div class="menu-footnote"><span class="live-dot"></span><span id="progressSummary">LOCAL SAVE · LEVEL 01 OPEN</span></div>
+          </div>
+          <section class="overlay-card overlay-page" id="levelsPage" hidden>
+            <span class="eyebrow">YOUR LOCAL SAVE</span>
+            <h2>CHOOSE A <em>CHAPTER.</em></h2>
+            <p>Completed chapters stay open. Locked chapters require an escape.</p>
+            <div class="chapter-list" aria-label="Available chapters">
+              <button class="chapter-button" type="button" data-level-choice="1">
+                <span>01</span><strong>Basement Training</strong><small>OPEN</small>
+              </button>
+              <button class="chapter-button" type="button" data-level-choice="2">
+                <span>02</span><strong>Dangerous Basement</strong><small>LOCKED</small>
+              </button>
+              <button class="chapter-button" type="button" data-level-choice="3">
+                <span>03</span><strong>Flooded Maintenance Tunnel</strong><small>LOCKED</small>
+              </button>
+            </div>
+            <div class="page-actions">
+              <button class="quiet-button" data-page="mainMenu" type="button">← BACK</button>
+            </div>
           </div>
           <section class="overlay-card overlay-page" id="settingsPage" hidden>
             <span class="eyebrow">PREFERENCES · LOCAL ONLY</span>
@@ -84,6 +104,9 @@
               <input id="volumeControl" type="range" min="0" max="100" step="1" value="55" aria-label="Master volume">
             </label>
             <div class="setting-note">Movement: WASD / arrow keys · Touch controls on mobile</div>
+            <p class="save-notice" id="progressStatus" role="status" aria-live="polite"></p>
+            <button class="reset-progress-button" id="resetProgressButton" type="button">RESET ALL SAVED PROGRESS</button>
+            <div class="setting-note">Deletes saved chapters, survivor look and audio preferences on this browser.</div>
             <div class="page-actions">
               <button class="quiet-button" data-page="mainMenu" type="button">← BACK</button>
               <button class="primary-button" data-page="mainMenu" type="button">DONE <span>→</span></button>

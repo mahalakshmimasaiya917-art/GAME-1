@@ -123,6 +123,18 @@ kbd { padding: 3px 4px; border: 1px solid #555550; color: #b1aea5; background: #
 .volume-row small { color: #d0a47b; font: 10px Consolas, "Courier New", monospace; }
 .volume-row input { width: 100%; margin: 0; accent-color: #bf6958; cursor: pointer; }
 .setting-note { text-align: left; font-family: Consolas, "Courier New", monospace; font-size: 9px; }
+.chapter-list { display: grid; gap: 8px; margin-top: 20px; }
+.chapter-button { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 10px; min-height: 48px; padding: 8px 11px; border: 1px solid #8e887533; color: #d7d1c5; background: #090b0bc9; cursor: pointer; text-align: left; }
+.chapter-button > span { color: #d17c6c; font: 10px Consolas, "Courier New", monospace; }
+.chapter-button strong { font-size: 11px; font-weight: 500; }
+.chapter-button small { color: #c99b69; font: 9px Consolas, "Courier New", monospace; letter-spacing: .08em; }
+.chapter-button:hover:not(:disabled), .chapter-button:focus-visible { border-color: #b9544477; background: #281714dc; }
+.chapter-button:disabled { color: #72716c; cursor: not-allowed; opacity: .58; }
+.chapter-button:disabled small { color: #827c70; }
+.save-notice { margin: 12px 0 8px !important; color: #9e9a8f !important; font-size: 10px !important; text-align: left; }
+.save-notice.error { color: #e29a83 !important; }
+.reset-progress-button { width: 100%; padding: 9px 10px; border: 1px solid #8f463b99; color: #d99a89; background: #1b0e0d; cursor: pointer; font: 9px Consolas, "Courier New", monospace; letter-spacing: .1em; }
+.reset-progress-button:hover, .reset-progress-button:focus-visible { border-color: #d26854; color: #ffe0d3; background: #351713; }
 .page-note { margin: 19px 0 0; color: #5b5e5b; text-align: center; font-family: Consolas, "Courier New", monospace; font-size: 9px; letter-spacing: .2em; }
 .touch-controls { display: none; }
 

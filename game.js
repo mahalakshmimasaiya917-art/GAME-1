@@ -26,6 +26,9 @@
   const soundToggle = document.getElementById("soundToggle");
   const volumeControl = document.getElementById("volumeControl");
   const volumeValue = document.getElementById("volumeValue");
+  const progressSummary = document.getElementById("progressSummary");
+  const progressStatus = document.getElementById("progressStatus");
+  const resetProgressButton = document.getElementById("resetProgressButton");
   const soundState = document.getElementById("soundState");
   const pauseToggle = document.getElementById("pauseToggle");
   const touchControls = document.querySelector(".touch-controls");
@@ -201,10 +204,90 @@
       movingObstacles: []
     }
   };
+  const progressStorageKey = "g0231-progress";
+  const progressVersion = 1;
+  const defaultProgress = () => ({
+    version: progressVersion,
+    unlockedLevels: [1],
+    completedLevels: [],
+    settings: { soundEnabled: false, volume: 0.55 }
+  });
+
+  function normalizeProgress(value) {
+    const progress = defaultProgress();
+    let invalid = !value || typeof value !== "object" || Array.isArray(value) || value.version !== progressVersion;
+    if (!invalid) {
+      const validLevelList = (levels) => Array.isArray(levels)
+        && levels.every((level) => Number.isInteger(level) && level >= 1 && level <= 3);
+      if (validLevelList(value.unlockedLevels)) {
+        progress.unlockedLevels = [...new Set([1, ...value.unlockedLevels])];
+      } else {
+        invalid = true;
+      }
+      if (validLevelList(value.completedLevels)) {
+        progress.completedLevels = [...new Set(value.completedLevels)];
+      } else {
+        invalid = true;
+      }
+      if (value.settings && typeof value.settings.soundEnabled === "boolean"
+        && typeof value.settings.volume === "number"
+        && Number.isFinite(value.settings.volume) && value.settings.volume >= 0 && value.settings.volume <= 1) {
+        progress.settings = { soundEnabled: value.settings.soundEnabled, volume: value.settings.volume };
+      } else {
+        invalid = true;
+      }
+    }
+    progress.completedLevels.forEach((level) => {
+      if (!progress.unlockedLevels.includes(level)) progress.unlockedLevels.push(level);
+      if (level < 3 && !progress.unlockedLevels.includes(level + 1)) {
+        progress.unlockedLevels.push(level + 1);
+      }
+    });
+    const highestUnlockedLevel = Math.max(...progress.unlockedLevels);
+    progress.unlockedLevels = Array.from({ length: highestUnlockedLevel }, (_, index) => index + 1);
+    progress.unlockedLevels.sort((a, b) => a - b);
+    progress.completedLevels.sort((a, b) => a - b);
+    return { progress, invalid };
+  }
+
+  function loadProgress() {
+    try {
+      const saved = window.localStorage.getItem(progressStorageKey);
+      if (saved === null) return { progress: defaultProgress(), error: "" };
+      const result = normalizeProgress(JSON.parse(saved));
+      return {
+        progress: result.progress,
+        error: result.invalid ? "Saved progress was incomplete or invalid; safe defaults were loaded." : ""
+      };
+    } catch {
+      return { progress: defaultProgress(), error: "Saved progress could not be read; it may not persist in this browser." };
+    }
+  }
+
+  function persistProgress() {
+    try {
+      window.localStorage.setItem(progressStorageKey, JSON.stringify(playerProgress));
+      progressSaveError = "";
+    } catch (error) {
+      progressSaveError = `Progress could not be saved: ${error instanceof Error ? error.message : "browser storage is unavailable."}`;
+    }
+    updateProgressPresentation();
+    return !progressSaveError;
+  }
+
   const requestedLevel = new URLSearchParams(window.location.search).get("level");
-  const LEVEL = requestedLevel === "2"
-    ? levelDefinitions["02"]
-    : requestedLevel === "3" ? levelDefinitions["03"] : levelDefinitions["01"];
+  const progressLoad = loadProgress();
+  let playerProgress = progressLoad.progress;
+  let progressLoadError = progressLoad.error;
+  let progressSaveError = "";
+  const requestedLevelNumber = requestedLevel === null ? null : Number(requestedLevel);
+  const requestedLevelIsUnlocked = Number.isInteger(requestedLevelNumber)
+    && playerProgress.unlockedLevels.includes(requestedLevelNumber);
+  const lockedLevelRequest = requestedLevel !== null && !requestedLevelIsUnlocked;
+  const selectedLevelNumber = requestedLevelIsUnlocked
+    ? requestedLevelNumber
+    : Math.max(...playerProgress.unlockedLevels);
+  const LEVEL = levelDefinitions[String(selectedLevelNumber).padStart(2, "0")];
   const mapWidth = LEVEL.width;
   const mapHeight = LEVEL.height;
   const mapBounds = { left: 32, right: mapWidth - 32, top: 35, bottom: mapHeight - 30 };
@@ -257,8 +340,8 @@
   let playerHealth = 100;
   let score = 0;
   let victoryTime = -1;
-  let soundOn = false;
-  let soundVolume = 0.55;
+  let soundOn = playerProgress.settings.soundEnabled;
+  let soundVolume = playerProgress.settings.volume;
   let audioContext = null;
   let masterGain = null;
   let musicGain = null;
@@ -320,6 +403,7 @@
     objective.textContent = levelStartObjective();
     updateHud();
     syncSoundControls();
+    updateProgressPresentation();
     updateCamera();
   }
 
@@ -358,6 +442,35 @@
     menuSoundToggle.textContent = audible ? "ON" : "MUTED";
     volumeControl.value = String(Math.round(soundVolume * 100));
     volumeValue.textContent = `${Math.round(soundVolume * 100)}%`;
+  }
+
+  function updateProgressPresentation() {
+    const unlocked = new Set(playerProgress.unlockedLevels);
+    const completed = new Set(playerProgress.completedLevels);
+    const issues = [progressLoadError, progressSaveError].filter(Boolean);
+    progressSummary.textContent = `LOCAL SAVE · ${unlocked.size}/3 CHAPTERS OPEN · ${completed.size}/3 COMPLETE${issues.length ? " · SAVE ISSUE" : ""}`;
+    progressStatus.textContent = issues.join(" ") || "Progress, survivor look and audio preferences save in this browser.";
+    progressStatus.classList.toggle("error", issues.length > 0);
+
+    document.querySelectorAll("[data-level-choice]").forEach((button) => {
+      const levelNumber = Number(button.dataset.levelChoice);
+      const level = levelDefinitions[String(levelNumber).padStart(2, "0")];
+      const isUnlocked = unlocked.has(levelNumber);
+      const isCompleted = completed.has(levelNumber);
+      const state = isCompleted ? "COMPLETE" : isUnlocked ? "OPEN" : "LOCKED";
+      button.disabled = !isUnlocked;
+      button.querySelector("small").textContent = state;
+      button.setAttribute("aria-label", `Level ${level.number}: ${level.name}, ${state.toLowerCase()}`);
+    });
+
+    const currentLevelCompleted = completed.has(Number(LEVEL.number));
+    document.getElementById("playButton").innerHTML =
+      `<span>01</span> ${currentLevelCompleted ? "REPLAY" : "PLAY"} LEVEL ${LEVEL.number} <b>→</b>`;
+  }
+
+  function savePlayerSettings() {
+    playerProgress.settings = { soundEnabled: soundOn, volume: soundVolume };
+    persistProgress();
   }
 
   function levelStartObjective() {
@@ -1550,8 +1663,24 @@
     return null;
   }
 
+  function recordLevelCompletion() {
+    const completedLevel = Number(LEVEL.number);
+    if (!playerProgress.completedLevels.includes(completedLevel)) {
+      playerProgress.completedLevels.push(completedLevel);
+    }
+    const nextLevel = nextLevelNumber();
+    if (nextLevel) {
+      const unlockedLevel = Number(nextLevel);
+      if (!playerProgress.unlockedLevels.includes(unlockedLevel)) {
+        playerProgress.unlockedLevels.push(unlockedLevel);
+      }
+    }
+    persistProgress();
+  }
+
   function showVictoryScreen() {
     victoryTime = -1;
+    recordLevelCompletion();
     const finalVictory = nextLevelNumber() === null;
     transitionGameState(finalVictory ? "final-victory" : "level-complete");
     endingTitle.innerHTML = finalVictory
@@ -1709,6 +1838,7 @@
   function setSound(enabled) {
     soundOn = enabled;
     syncSoundControls();
+    savePlayerSettings();
     if (isAudioAudible()) startHum();
     else stopHum();
   }
@@ -1733,6 +1863,37 @@
     nextLevelUrl.searchParams.set("level", nextLevel);
     nextLevelUrl.searchParams.set("start", "1");
     window.location.assign(nextLevelUrl.href);
+  }
+
+  function chooseLevel(levelNumber) {
+    if (gameState !== "menu" || !playerProgress.unlockedLevels.includes(levelNumber)) return;
+    if (levelNumber === selectedLevelNumber) {
+      startGame();
+      return;
+    }
+    const levelUrl = new URL(window.location.href);
+    levelUrl.searchParams.set("level", String(levelNumber));
+    levelUrl.searchParams.delete("start");
+    window.location.assign(levelUrl.href);
+  }
+
+  function resetSavedProgress() {
+    const confirmed = window.confirm(
+      "Reset all saved progress on this browser? This deletes unlocked and completed chapters, your survivor look, and audio preferences."
+    );
+    if (!confirmed) return;
+    try {
+      window.localStorage.removeItem(progressStorageKey);
+      window.localStorage.removeItem(window.BasementCharacter.storageKey);
+    } catch (error) {
+      progressSaveError = `Saved data could not be fully reset: ${error instanceof Error ? error.message : "browser storage is unavailable."}`;
+      updateProgressPresentation();
+      return;
+    }
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.search = "";
+    cleanUrl.hash = "";
+    window.location.replace(cleanUrl.href);
   }
 
   function restartGame() {
@@ -2027,6 +2188,29 @@
     else if (statusText.textContent === "CHARACTER SAVE ISSUE") statusText.textContent = "SIGNAL UNSTABLE";
     draw();
   });
+  window.addEventListener("storage", (event) => {
+    if (event.key !== progressStorageKey && event.key !== null) return;
+    const updated = loadProgress();
+    playerProgress = updated.progress;
+    progressLoadError = updated.error;
+    progressSaveError = "";
+    soundOn = playerProgress.settings.soundEnabled;
+    soundVolume = playerProgress.settings.volume;
+    syncSoundControls();
+    updateProgressPresentation();
+    if (isAudioAudible()) startHum();
+    else stopHum();
+    if (!playerProgress.unlockedLevels.includes(selectedLevelNumber) && gameState === "menu") {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.search = "";
+      cleanUrl.hash = "";
+      window.location.replace(cleanUrl.href);
+    }
+  });
+  document.querySelectorAll("[data-level-choice]").forEach((button) => {
+    button.addEventListener("click", () => chooseLevel(Number(button.dataset.levelChoice)));
+  });
+  resetProgressButton.addEventListener("click", resetSavedProgress);
   document.getElementById("closeTabButton").addEventListener("click", () => {
     window.close();
     document.getElementById("exitCopy").textContent = "This browser won't let the game close its own tab. You can close this tab from your browser.";
@@ -2052,14 +2236,17 @@
   volumeControl.addEventListener("input", () => {
     soundVolume = Number(volumeControl.value) / 100;
     syncSoundControls();
+    savePlayerSettings();
     if (isAudioAudible()) startHum();
     else stopHum();
   });
 
   configureLevelInterface();
   transitionGameState("menu");
-  statusText.textContent = characterLoadError ? "CHARACTER SAVE ISSUE" : "READY";
+  statusText.textContent = progressLoadError || characterLoadError
+    ? "SAVE ISSUE"
+    : lockedLevelRequest ? "CHAPTER LOCKED" : "READY";
   resizeCanvas();
   requestAnimationFrame(frame);
-  if (new URLSearchParams(window.location.search).get("start") === "1") startGame();
+  if (new URLSearchParams(window.location.search).get("start") === "1" && !lockedLevelRequest) startGame();
 })();
