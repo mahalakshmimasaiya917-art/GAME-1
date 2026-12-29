@@ -18,7 +18,7 @@
       <div class="objective"><span class="live-dot"></span><span id="objective">Find 3 hidden keys. Unlock the exit.</span></div>
       <div class="topbar-actions">
         <button class="pause-button" id="pauseToggle" type="button" aria-pressed="false" aria-label="Pause game" hidden>PAUSE <span>Ⅱ</span></button>
-        <button class="sound-button" id="soundToggle" type="button" aria-pressed="false" aria-label="Toggle ambient sound">SOUND <span id="soundState">OFF</span></button>
+        <button class="sound-button" id="soundToggle" type="button" aria-pressed="false" aria-label="Unmute game audio">SOUND <span id="soundState">MUTED</span></button>
       </div>
     </header>
 
@@ -78,7 +78,11 @@
             <span class="eyebrow">PREFERENCES · LOCAL ONLY</span>
             <h2>KEEP THE <em>LIGHTS ON?</em></h2>
             <p>Adjust the atmosphere before you go below.</p>
-            <div class="setting-row"><div><strong>AMBIENT HUM</strong><small>A low signal from somewhere in the walls.</small></div><button class="setting-toggle" id="menuSoundToggle" type="button" aria-pressed="false">OFF</button></div>
+            <div class="setting-row"><div><strong>GAME AUDIO</strong><small>Music, creature calls, footsteps and effects.</small></div><button class="setting-toggle" id="menuSoundToggle" type="button" aria-pressed="false" aria-label="Unmute game audio">MUTED</button></div>
+            <label class="volume-row" for="volumeControl">
+              <span><strong>MASTER VOLUME</strong><small id="volumeValue">55%</small></span>
+              <input id="volumeControl" type="range" min="0" max="100" step="1" value="55" aria-label="Master volume">
+            </label>
             <div class="setting-note">Movement: WASD / arrow keys · Touch controls on mobile</div>
             <div class="page-actions">
               <button class="quiet-button" data-page="mainMenu" type="button">← BACK</button>

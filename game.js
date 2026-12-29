@@ -24,6 +24,8 @@
   const scoreValue = document.getElementById("scoreValue");
   const timerValue = document.getElementById("timerValue");
   const soundToggle = document.getElementById("soundToggle");
+  const volumeControl = document.getElementById("volumeControl");
+  const volumeValue = document.getElementById("volumeValue");
   const soundState = document.getElementById("soundState");
   const pauseToggle = document.getElementById("pauseToggle");
   const touchControls = document.querySelector(".touch-controls");
@@ -247,7 +249,10 @@
   let victoryTime = -1;
   let victoryShown = false;
   let soundOn = false;
+  let soundVolume = 0.55;
   let audioContext = null;
+  let masterGain = null;
+  let musicGain = null;
   let humGain = null;
   let waterNoiseBuffer = null;
   let waterNoiseSource = null;
@@ -256,9 +261,15 @@
   let waterDripOscillator = null;
   let waterDripGain = null;
   let waterDripTimer = null;
+  let activeSfx = 0;
+  let footstepTimer = 0;
+  let footstepIndex = 0;
+  let creatureSoundCooldown = 0;
+  let environmentSoundCooldown = 9;
   const victoryAnimationDuration = 1.35;
   const keyScore = 250;
   const escapeScoreBonus = 500;
+  const maxActiveSfx = 4;
 
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
@@ -285,6 +296,7 @@
     document.getElementById("nextLevelButton").hidden = true;
     objective.textContent = levelStartObjective();
     updateHud();
+    syncSoundControls();
     updateCamera();
   }
 
@@ -306,6 +318,23 @@
     scoreValue.textContent = String(score).padStart(5, "0");
     timerValue.textContent = formatElapsedTime(elapsed);
     timerValue.setAttribute("datetime", `PT${Math.floor(elapsed)}S`);
+  }
+
+  function isAudioAudible() {
+    return soundOn && soundVolume > 0;
+  }
+
+  function syncSoundControls() {
+    const audible = isAudioAudible();
+    const label = audible ? "Mute game audio" : "Unmute game audio";
+    soundToggle.setAttribute("aria-pressed", String(audible));
+    soundToggle.setAttribute("aria-label", label);
+    menuSoundToggle.setAttribute("aria-pressed", String(audible));
+    menuSoundToggle.setAttribute("aria-label", label);
+    soundState.textContent = audible ? "ON" : "MUTED";
+    menuSoundToggle.textContent = audible ? "ON" : "MUTED";
+    volumeControl.value = String(Math.round(soundVolume * 100));
+    volumeValue.textContent = `${Math.round(soundVolume * 100)}%`;
   }
 
   function levelStartObjective() {
@@ -1330,6 +1359,7 @@
   }
 
   function updateCreature(delta) {
+    const previousState = creature.state;
     if (LEVEL.number !== "01") {
       updateDangerousCreature(delta);
     } else {
@@ -1377,6 +1407,16 @@
       threatTip.textContent = creature.captureTime > 0
         ? "Break away now to escape its grasp."
         : "Stay out of sight while it returns to its route.";
+    }
+    if (creature.state === "chase") {
+      if (previousState !== "chase" || creatureSoundCooldown <= 0) {
+        playCreatureSound(previousState !== "chase");
+        creatureSoundCooldown = previousState !== "chase" ? 5 : 6;
+      } else {
+        creatureSoundCooldown -= delta;
+      }
+    } else {
+      creatureSoundCooldown = 0;
     }
     return playerHealth <= 0 || creature.captureTime >= creature.captureGrace;
   }
@@ -1457,6 +1497,30 @@
     player.moving = moved;
   }
 
+  function updateFootstepAudio(delta) {
+    if (!player.moving) {
+      footstepTimer = 0;
+      return;
+    }
+    footstepTimer += delta;
+    const interval = LEVEL.number === "03" ? 0.48 : 0.4;
+    if (footstepTimer >= interval) {
+      footstepTimer -= interval;
+      const pitch = footstepIndex % 2 === 0 ? 92 : 78;
+      footstepIndex += 1;
+      playFootstepSound(pitch);
+    }
+  }
+
+  function updateEnvironmentalAudio(delta) {
+    if (!isAudioAudible()) return;
+    environmentSoundCooldown -= delta;
+    if (environmentSoundCooldown <= 0) {
+      playPipeCreak();
+      environmentSoundCooldown = 11 + Math.random() * 6;
+    }
+  }
+
   function nextLevelNumber() {
     if (LEVEL.number === "01") return "2";
     if (LEVEL.number === "02") return "3";
@@ -1497,6 +1561,8 @@
     elapsed += delta;
     updateMovingObstacles(delta);
     movePlayer(delta);
+    updateFootstepAudio(delta);
+    updateEnvironmentalAudio(delta);
     updateHazardWarning();
     const playerCaught = updateCreature(delta);
     updateHud();
@@ -1522,10 +1588,13 @@
         keyCount.textContent = String(found);
         keySlots[found - 1].classList.add("found");
         score += keyScore;
+        playKeyPickupSound();
         updateHud();
         const remaining = pickups.length - found;
         const maintenanceGateUnlocked = doors.some((door) =>
           door.kind === "maintenance" && door.requiredKeys === found);
+        const doorUnlockedNow = doors.some((door) => door.requiredKeys === found);
+        if (doorUnlockedNow) playDoorOpeningSound();
         const doorUpdate = maintenanceGateUnlocked
           ? "The maintenance gate unlocks. "
           : doors.some((door) => door.requiredKeys === found) ? "A sealed passage clicks open. " : "";
@@ -1541,6 +1610,7 @@
       && player.y > exit.y - 18 && player.y < exit.y + exit.height + 18) {
       score += escapeScoreBonus;
       updateHud();
+      playDoorOpeningSound();
       running = false;
       victoryTime = 0;
       clearInputs();
@@ -1549,7 +1619,7 @@
       syncPauseControls();
       objective.textContent = "The key circuit opens the exit. Escape!";
       statusText.textContent = "EXIT OPEN";
-      stopHum();
+      stopAmbientLayers();
     }
   }
 
@@ -1612,11 +1682,8 @@
 
   function setSound(enabled) {
     soundOn = enabled;
-    soundToggle.setAttribute("aria-pressed", String(soundOn));
-    menuSoundToggle.setAttribute("aria-pressed", String(soundOn));
-    soundState.textContent = soundOn ? "ON" : "OFF";
-    menuSoundToggle.textContent = soundOn ? "ON" : "OFF";
-    if (soundOn) startHum();
+    syncSoundControls();
+    if (isAudioAudible()) startHum();
     else stopHum();
   }
 
@@ -1695,36 +1762,122 @@
     elapsed = 0;
     playerHealth = 100;
     score = 0;
+    footstepTimer = 0;
+    creatureSoundCooldown = 0;
+    environmentSoundCooldown = 9;
     updateHud();
     resetMovingObstacles();
     updateCamera();
   }
 
+  function playTone(startFrequency, endFrequency, duration, volume, waveform, cutoff) {
+    if (!audioContext || !masterGain || !isAudioAudible() || activeSfx >= maxActiveSfx) return;
+    const now = audioContext.currentTime;
+    const oscillator = audioContext.createOscillator();
+    const filter = audioContext.createBiquadFilter();
+    const envelope = audioContext.createGain();
+    oscillator.type = waveform;
+    oscillator.frequency.setValueAtTime(startFrequency, now);
+    oscillator.frequency.exponentialRampToValueAtTime(endFrequency, now + duration);
+    filter.type = "lowpass";
+    filter.frequency.value = cutoff;
+    envelope.gain.setValueAtTime(0.0001, now);
+    envelope.gain.linearRampToValueAtTime(volume, now + Math.min(0.025, duration / 3));
+    envelope.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    oscillator.connect(filter);
+    filter.connect(envelope);
+    envelope.connect(masterGain);
+    activeSfx += 1;
+    oscillator.onended = () => {
+      oscillator.disconnect();
+      filter.disconnect();
+      envelope.disconnect();
+      activeSfx = Math.max(0, activeSfx - 1);
+    };
+    oscillator.start(now);
+    oscillator.stop(now + duration + 0.02);
+  }
+
+  function playFootstepSound(pitch) {
+    playTone(pitch, 42, 0.11, 0.13, "triangle", 260);
+  }
+
+  function playKeyPickupSound() {
+    playTone(560, 850, 0.2, 0.12, "sine", 1800);
+    playTone(820, 1180, 0.24, 0.09, "sine", 2200);
+  }
+
+  function playDoorOpeningSound() {
+    playTone(180, 62, 0.72, 0.14, "sawtooth", 420);
+    playTone(270, 105, 0.58, 0.08, "triangle", 700);
+  }
+
+  function playCreatureSound(alert) {
+    playTone(alert ? 125 : 95, 42, 0.58, alert ? 0.15 : 0.1, "sawtooth", 310);
+    playTone(72, 36, 0.72, 0.08, "triangle", 190);
+  }
+
+  function playPipeCreak() {
+    playTone(310, 118, 0.85, 0.055, "sine", 520);
+  }
+
   function startHum() {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
+    if (!AudioContextClass || !isAudioAudible()) return;
     if (!audioContext) {
       audioContext = new AudioContextClass();
-      const oscillator = audioContext.createOscillator();
+      masterGain = audioContext.createGain();
+      masterGain.gain.value = 0;
+      masterGain.connect(audioContext.destination);
+      musicGain = audioContext.createGain();
+      musicGain.gain.value = 0.11;
+      musicGain.connect(masterGain);
+      [
+        { frequency: 55, waveform: "sine", volume: 0.28 },
+        { frequency: 65.4, waveform: "triangle", volume: 0.2 },
+        { frequency: 82.4, waveform: "sine", volume: 0.14 },
+        { frequency: 110, waveform: "triangle", volume: 0.08 }
+      ].forEach((tone) => {
+        const oscillator = audioContext.createOscillator();
+        const layerGain = audioContext.createGain();
+        oscillator.type = tone.waveform;
+        oscillator.frequency.value = tone.frequency;
+        layerGain.gain.value = tone.volume;
+        oscillator.connect(layerGain);
+        layerGain.connect(musicGain);
+        oscillator.start();
+      });
+      const humOscillator = audioContext.createOscillator();
       humGain = audioContext.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.value = 48;
+      humOscillator.type = "sine";
+      humOscillator.frequency.value = 48;
       humGain.gain.value = 0.012;
-      oscillator.connect(humGain);
-      humGain.connect(audioContext.destination);
-      oscillator.start();
+      humOscillator.connect(humGain);
+      humGain.connect(masterGain);
+      humOscillator.start();
     }
     if (audioContext.state === "suspended") audioContext.resume();
-    humGain.gain.setTargetAtTime(0.012, audioContext.currentTime, 0.15);
+    const now = audioContext.currentTime;
+    masterGain.gain.setTargetAtTime(soundVolume, now, 0.15);
+    humGain.gain.setTargetAtTime(0.012, now, 0.15);
+    musicGain.gain.setTargetAtTime(0.11, now, 0.5);
     startWaterAudio();
   }
 
   function stopHum() {
-    if (audioContext && humGain) humGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.1);
-    if (!audioContext || !waterAmbientGain) return;
+    if (audioContext && masterGain) {
+      masterGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.1);
+    }
+    stopAmbientLayers();
+  }
+
+  function stopAmbientLayers() {
+    if (!audioContext) return;
     const now = audioContext.currentTime;
-    waterAmbientGain.gain.setTargetAtTime(0, now, 0.12);
-    waterDripGain.gain.setTargetAtTime(0.0001, now, 0.08);
+    if (humGain) humGain.gain.setTargetAtTime(0, now, 0.1);
+    if (musicGain) musicGain.gain.setTargetAtTime(0, now, 0.25);
+    if (waterAmbientGain) waterAmbientGain.gain.setTargetAtTime(0, now, 0.12);
+    if (waterDripGain) waterDripGain.gain.setTargetAtTime(0.0001, now, 0.08);
     if (waterDripTimer !== null) {
       window.clearInterval(waterDripTimer);
       waterDripTimer = null;
@@ -1736,7 +1889,7 @@
   }
 
   function startWaterAudio() {
-    if (LEVEL.number !== "03" || !audioContext) return;
+    if (LEVEL.number !== "03" || !audioContext || !isAudioAudible()) return;
     if (!waterAmbientGain) {
       waterNoiseBuffer = audioContext.createBuffer(1, audioContext.sampleRate, audioContext.sampleRate);
       const noise = waterNoiseBuffer.getChannelData(0);
@@ -1751,7 +1904,7 @@
       waterAmbientGain = audioContext.createGain();
       waterAmbientGain.gain.value = 0;
       waterNoiseFilter.connect(waterAmbientGain);
-      waterAmbientGain.connect(audioContext.destination);
+      waterAmbientGain.connect(masterGain);
 
       waterDripOscillator = audioContext.createOscillator();
       waterDripOscillator.type = "sine";
@@ -1759,7 +1912,7 @@
       waterDripGain = audioContext.createGain();
       waterDripGain.gain.value = 0.0001;
       waterDripOscillator.connect(waterDripGain);
-      waterDripGain.connect(audioContext.destination);
+      waterDripGain.connect(masterGain);
       waterDripOscillator.start();
     }
     if (!waterNoiseSource) {
@@ -1778,7 +1931,7 @@
   }
 
   function playWaterDrip() {
-    if (!audioContext || !waterDripGain || !soundOn) return;
+    if (!audioContext || !waterDripGain || !isAudioAudible()) return;
     const now = audioContext.currentTime;
     waterDripGain.gain.cancelScheduledValues(now);
     waterDripGain.gain.setValueAtTime(0.0001, now);
@@ -1877,6 +2030,12 @@
 
   soundToggle.addEventListener("click", () => setSound(!soundOn));
   menuSoundToggle.addEventListener("click", () => setSound(!soundOn));
+  volumeControl.addEventListener("input", () => {
+    soundVolume = Number(volumeControl.value) / 100;
+    syncSoundControls();
+    if (isAudioAudible()) startHum();
+    else stopHum();
+  });
 
   configureLevelInterface();
   resizeCanvas();
