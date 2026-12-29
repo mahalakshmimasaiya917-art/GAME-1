@@ -34,6 +34,7 @@
   const threatTip = document.getElementById("threatTip");
   const hazardWarning = document.getElementById("hazardWarning");
   const hazardMessage = document.getElementById("hazardMessage");
+  statusText.textContent = "LOADING";
   const W = 960;
   const H = 540;
   const levelDefinitions = {
@@ -239,15 +240,23 @@
   const walls = LEVEL.walls;
   const doors = LEVEL.doors;
 
-  let running = false;
-  let paused = false;
-  let finished = false;
+  const validGameTransitions = {
+    loading: ["menu", "playing"],
+    menu: ["playing"],
+    playing: ["paused", "completing", "game-over", "menu"],
+    paused: ["resumed", "playing", "menu"],
+    resumed: ["playing", "paused", "menu"],
+    completing: ["level-complete", "final-victory", "menu"],
+    "level-complete": ["menu", "playing"],
+    "game-over": ["menu", "playing"],
+    "final-victory": ["menu", "playing"]
+  };
+  let gameState = "loading";
   let lastTime = 0;
   let elapsed = 0;
   let playerHealth = 100;
   let score = 0;
   let victoryTime = -1;
-  let victoryShown = false;
   let soundOn = false;
   let soundVolume = 0.55;
   let audioContext = null;
@@ -270,6 +279,20 @@
   const keyScore = 250;
   const escapeScoreBonus = 500;
   const maxActiveSfx = 4;
+
+  function isGameplayActive() {
+    return gameState === "playing" || gameState === "resumed";
+  }
+
+  function transitionGameState(nextState) {
+    if (gameState === nextState) return;
+    const allowedTransitions = validGameTransitions[gameState] || [];
+    if (!allowedTransitions.includes(nextState)) {
+      throw new Error(`Invalid game state transition: ${gameState} -> ${nextState}`);
+    }
+    gameState = nextState;
+    syncPauseControls();
+  }
 
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
@@ -844,7 +867,7 @@
   }
 
   function updateHazardWarning() {
-    if (LEVEL.number !== "02" || !running || paused || finished) {
+    if (LEVEL.number !== "02" || gameState !== "playing") {
       hazardWarning.hidden = true;
       return;
     }
@@ -1173,7 +1196,7 @@
     dctx.clearRect(0, 0, W, H);
     dctx.fillStyle = `rgba(0, 0, 0, ${LEVEL.darkness})`;
     dctx.fillRect(0, 0, W, H);
-    const flicker = running ? 0.93 + Math.sin(elapsed * 16) * 0.018 : 0.98;
+    const flicker = isGameplayActive() ? 0.93 + Math.sin(elapsed * 16) * 0.018 : 0.98;
     const light = dctx.createRadialGradient(lightX, lightY, 30, lightX, lightY, LEVEL.lightRadius * flicker);
     light.addColorStop(0, "rgba(0, 0, 0, 0.98)");
     light.addColorStop(0.45, "rgba(0, 0, 0, 0.8)");
@@ -1205,7 +1228,7 @@
     drawDarkness();
     ctx.restore();
     drawVictoryAnimation();
-    if (running) {
+    if (isGameplayActive()) {
       const threat = Math.max(0, Math.sin(elapsed * 0.63 - 1.7)) * 0.08;
       if (threat > 0) {
         ctx.fillStyle = `rgba(94, 16, 13, ${threat})`;
@@ -1529,18 +1552,21 @@
 
   function showVictoryScreen() {
     victoryTime = -1;
-    victoryShown = true;
-    finished = true;
-    running = false;
-    endingTitle.innerHTML = `LEVEL ${LEVEL.number}<br><em>COMPLETE.</em>`;
+    const finalVictory = nextLevelNumber() === null;
+    transitionGameState(finalVictory ? "final-victory" : "level-complete");
+    endingTitle.innerHTML = finalVictory
+      ? "YOU MADE IT<br><em>OUT.</em>"
+      : `LEVEL ${LEVEL.number}<br><em>COMPLETE.</em>`;
     endingCopy.textContent = LEVEL.number === "01"
       ? "The keys release the lock and the exit swings open. You made it out of the basement."
       : LEVEL.number === "02"
         ? "Every key powered the exit lock. You escape the dangerous basement and descend into the flooded maintenance tunnel."
         : "The last lock releases. You leave the flooded maintenance tunnel behind and reach the surface.";
-    endingEyebrow.textContent = `LEVEL ${LEVEL.number} · RUN COMPLETE`;
-    startButton.hidden = LEVEL.number === "01";
-    startButton.innerHTML = `REPLAY LEVEL ${LEVEL.number} <span>→</span>`;
+    endingEyebrow.textContent = finalVictory
+      ? `LEVEL ${LEVEL.number} · FINAL VICTORY`
+      : `LEVEL ${LEVEL.number} · RUN COMPLETE`;
+    startButton.hidden = false;
+    startButton.innerHTML = `${finalVictory ? "REPLAY" : "RESTART"} LEVEL ${LEVEL.number} <span>→</span>`;
     const nextLevel = nextLevelNumber();
     const nextLevelButton = document.getElementById("nextLevelButton");
     nextLevelButton.hidden = !nextLevel;
@@ -1548,16 +1574,17 @@
     threatWarning.hidden = true;
     hazardWarning.hidden = true;
     showPage("endingPage");
-    statusText.textContent = `LEVEL ${LEVEL.number} COMPLETE`;
+    statusText.textContent = finalVictory ? "FINAL VICTORY" : "LEVEL COMPLETE";
   }
 
   function updateGame(delta) {
-    if (victoryTime >= 0) {
+    if (gameState === "resumed") transitionGameState("playing");
+    if (gameState === "completing") {
       victoryTime = Math.min(victoryTime + delta, victoryAnimationDuration);
       if (victoryTime >= victoryAnimationDuration) showVictoryScreen();
       return;
     }
-    if (!running || paused || finished) return;
+    if (gameState !== "playing") return;
     elapsed += delta;
     updateMovingObstacles(delta);
     movePlayer(delta);
@@ -1567,8 +1594,7 @@
     const playerCaught = updateCreature(delta);
     updateHud();
     if (playerCaught) {
-      finished = true;
-      running = false;
+      transitionGameState("game-over");
       endingTitle.innerHTML = "THE DARK<br><em>FOUND YOU.</em>";
       endingCopy.textContent = "You stayed within its reach too long. Break away when the warning appears to escape.";
       endingEyebrow.textContent = `LEVEL ${LEVEL.number} · RUN LOST`;
@@ -1578,7 +1604,7 @@
       threatWarning.hidden = true;
       hazardWarning.hidden = true;
       showPage("endingPage");
-      statusText.textContent = "SIGNAL LOST";
+      statusText.textContent = "GAME OVER";
       return;
     }
     pickups.forEach((item) => {
@@ -1611,12 +1637,11 @@
       score += escapeScoreBonus;
       updateHud();
       playDoorOpeningSound();
-      running = false;
       victoryTime = 0;
+      transitionGameState("completing");
       clearInputs();
       threatWarning.hidden = true;
       hazardWarning.hidden = true;
-      syncPauseControls();
       objective.textContent = "The key circuit opens the exit. Escape!";
       statusText.textContent = "EXIT OPEN";
       stopAmbientLayers();
@@ -1636,7 +1661,8 @@
     document.querySelectorAll(".overlay-page").forEach((page) => {
       page.hidden = page.id !== pageId;
     });
-    const isVictory = pageId === "endingPage" && victoryShown;
+    const isVictory = pageId === "endingPage"
+      && (gameState === "level-complete" || gameState === "final-victory");
     overlay.classList.toggle("victory", isVictory);
     document.getElementById("endingPage").classList.toggle("victory", isVictory);
     overlay.classList.remove("hidden");
@@ -1650,34 +1676,34 @@
   }
 
   function syncPauseControls() {
-    pauseToggle.hidden = !running;
-    pauseToggle.setAttribute("aria-pressed", String(paused));
-    pauseToggle.setAttribute("aria-label", paused ? "Resume game" : "Pause game");
-    pauseToggle.innerHTML = paused ? "RESUME <span>▶</span>" : "PAUSE <span>Ⅱ</span>";
-    touchControls.hidden = !running || paused;
+    const active = isGameplayActive();
+    const isPaused = gameState === "paused";
+    pauseToggle.hidden = !active && !isPaused;
+    pauseToggle.setAttribute("aria-pressed", String(isPaused));
+    pauseToggle.setAttribute("aria-label", isPaused ? "Resume game" : "Pause game");
+    pauseToggle.innerHTML = isPaused ? "RESUME <span>▶</span>" : "PAUSE <span>Ⅱ</span>";
+    touchControls.hidden = !active;
   }
 
   function pauseGame() {
-    if (!running || finished || paused) return;
-    paused = true;
+    if (gameState !== "playing" && gameState !== "resumed") return;
+    transitionGameState("paused");
     clearInputs();
     hazardWarning.hidden = true;
     lastTime = 0;
-    syncPauseControls();
     statusText.textContent = "PAUSED";
     stopHum();
     showPage("pausePage");
   }
 
   function resumeGame() {
-    if (!running || finished || !paused) return;
-    paused = false;
+    if (gameState !== "paused") return;
+    transitionGameState("resumed");
     clearInputs();
     lastTime = 0;
     overlay.classList.add("hidden");
-    syncPauseControls();
-    statusText.textContent = "SIGNAL UNSTABLE";
-    if (soundOn) startHum();
+    statusText.textContent = "RESUMED";
+    if (isAudioAudible()) startHum();
   }
 
   function setSound(enabled) {
@@ -1688,22 +1714,21 @@
   }
 
   function startGame() {
-    if (finished) resetGame();
-    running = true;
-    paused = false;
-    finished = false;
+    if (gameState === "level-complete" || gameState === "game-over" || gameState === "final-victory") {
+      resetGame();
+    }
+    transitionGameState("playing");
     lastTime = 0;
     clearInputs();
     overlay.classList.add("hidden");
-    syncPauseControls();
     statusText.textContent = characterLoadError ? "CHARACTER SAVE ISSUE" : "SIGNAL UNSTABLE";
     objective.textContent = levelStartObjective();
-    if (soundOn) startHum();
+    if (isAudioAudible()) startHum();
   }
 
   function openNextLevel() {
     const nextLevel = nextLevelNumber();
-    if (!finished || !nextLevel) return;
+    if (gameState !== "level-complete" || !nextLevel) return;
     const nextLevelUrl = new URL(window.location.href);
     nextLevelUrl.searchParams.set("level", nextLevel);
     nextLevelUrl.searchParams.set("start", "1");
@@ -1712,33 +1737,26 @@
 
   function restartGame() {
     resetGame();
-    finished = false;
-    running = true;
-    paused = false;
+    transitionGameState("playing");
     lastTime = 0;
     clearInputs();
     overlay.classList.add("hidden");
-    syncPauseControls();
     statusText.textContent = characterLoadError ? "CHARACTER SAVE ISSUE" : "SIGNAL UNSTABLE";
     objective.textContent = levelStartObjective();
-    if (soundOn) startHum();
+    if (isAudioAudible()) startHum();
   }
 
   function returnToMenu() {
-    if (running || paused) finished = true;
-    running = false;
-    paused = false;
-    victoryTime = -1;
-    victoryShown = false;
+    resetGame();
+    transitionGameState("menu");
     clearInputs();
     objective.textContent = levelStartObjective();
-    statusText.textContent = "SIGNAL UNSTABLE";
+    statusText.textContent = characterLoadError ? "CHARACTER SAVE ISSUE" : "READY";
     showPage("mainMenu");
   }
 
   function resetGame() {
     victoryTime = -1;
-    victoryShown = false;
     player.x = LEVEL.playerStart.x;
     player.y = LEVEL.playerStart.y;
     player.facing = -Math.PI / 2;
@@ -1944,23 +1962,26 @@
     const movementKey = ["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(key);
     const onControl = event.target instanceof HTMLElement && event.target.closest("button, a, input");
     if (movementKey) {
-      if (!running || paused || !overlay.classList.contains("hidden")) return;
+      if (!isGameplayActive() || !overlay.classList.contains("hidden")) return;
       if (key.startsWith("arrow")) event.preventDefault();
       keys.add(key);
       return;
     }
-    if ((key === "escape" || key === "p") && running && !finished && !event.repeat) {
+    if ((key === "escape" || key === "p")
+      && (isGameplayActive() || gameState === "paused") && !event.repeat) {
       event.preventDefault();
-      if (paused) resumeGame();
+      if (gameState === "paused") resumeGame();
       else pauseGame();
       return;
     }
-    if (key === "r" && running && !finished && !event.repeat) {
+    if (key === "r"
+      && ["playing", "resumed", "paused", "level-complete", "game-over", "final-victory"].includes(gameState)
+      && !event.repeat) {
       event.preventDefault();
       restartGame();
       return;
     }
-    if ((key === "enter" || key === " ") && !running && !mainMenu.hidden && !onControl) {
+    if ((key === "enter" || key === " ") && gameState === "menu" && !mainMenu.hidden && !onControl) {
       if (key === " ") event.preventDefault();
       startGame();
     }
@@ -1968,31 +1989,29 @@
   window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
   window.addEventListener("blur", () => {
     clearInputs();
-    if (running && !paused) pauseGame();
+    if (isGameplayActive()) pauseGame();
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && running && !paused) pauseGame();
+    if (document.hidden && isGameplayActive()) pauseGame();
   });
   document.querySelector(".brand").addEventListener("click", (event) => {
     event.preventDefault();
     returnToMenu();
   });
   pauseToggle.addEventListener("click", () => {
-    if (paused) resumeGame();
+    if (gameState === "paused") resumeGame();
     else pauseGame();
   });
   document.getElementById("resumeButton").addEventListener("click", resumeGame);
   document.getElementById("restartButton").addEventListener("click", restartGame);
   document.getElementById("pauseMenuButton").addEventListener("click", returnToMenu);
-  startButton.addEventListener("click", startGame);
+  startButton.addEventListener("click", restartGame);
   document.getElementById("playButton").addEventListener("click", startGame);
   document.getElementById("endingMenuButton").addEventListener("click", returnToMenu);
   document.getElementById("nextLevelButton").addEventListener("click", openNextLevel);
   document.querySelectorAll("[data-page]").forEach((button) => {
     button.addEventListener("click", () => {
       if (button.dataset.page === "exitPage") {
-        running = false;
-        paused = false;
         clearInputs();
         stopHum();
       }
@@ -2017,7 +2036,7 @@
   document.querySelectorAll("[data-move]").forEach((button) => {
     const direction = button.dataset.move;
     button.addEventListener("pointerdown", (event) => {
-      if (!running || paused) return;
+      if (!isGameplayActive()) return;
       event.preventDefault();
       heldTouch.add(direction);
       button.setPointerCapture(event.pointerId);
@@ -2038,6 +2057,8 @@
   });
 
   configureLevelInterface();
+  transitionGameState("menu");
+  statusText.textContent = characterLoadError ? "CHARACTER SAVE ISSUE" : "READY";
   resizeCanvas();
   requestAnimationFrame(frame);
   if (new URLSearchParams(window.location.search).get("start") === "1") startGame();
