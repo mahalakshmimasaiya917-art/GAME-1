@@ -77,6 +77,7 @@
     const garment = choices.color.find((choice) => choice.id === character.color);
     const scale = position.scale || 1;
     const bob = position.bob || 0;
+    const gait = position.moving ? Math.sin(position.walkPhase || 0) * 2.5 : 0;
 
     ctx.save();
     ctx.translate(position.x, position.y + bob);
@@ -94,26 +95,26 @@
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(-4, 8);
-    ctx.lineTo(-6, 15);
+    ctx.lineTo(-6 + gait, 15);
     ctx.moveTo(4, 8);
-    ctx.lineTo(6, 15);
+    ctx.lineTo(6 - gait, 15);
     ctx.stroke();
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(-6, 15);
+    ctx.moveTo(-6 + gait, 15);
     ctx.lineTo(-9, 16);
-    ctx.moveTo(6, 15);
+    ctx.moveTo(6 - gait, 15);
     ctx.lineTo(9, 16);
     ctx.stroke();
     ctx.strokeStyle = garment.color;
     ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(-7, -5);
-    ctx.lineTo(-11, 1);
-    ctx.lineTo(-10, 7);
+    ctx.lineTo(-11 - gait, 1);
+    ctx.lineTo(-10 - gait, 7);
     ctx.moveTo(7, -5);
-    ctx.lineTo(11, 1);
-    ctx.lineTo(10, 7);
+    ctx.lineTo(11 + gait, 1);
+    ctx.lineTo(10 + gait, 7);
     ctx.stroke();
 
     ctx.beginPath();

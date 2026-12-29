@@ -264,7 +264,9 @@
       x: player.x,
       y: player.y,
       facing: player.facing,
-      bob: stepBob
+      bob: stepBob,
+      moving: player.moving,
+      walkPhase: elapsed * 14
     });
   }
 
@@ -339,14 +341,24 @@
     }
   }
 
+  function circleIntersectsRect(x, y, radius, rectX, rectY, width, height) {
+    const closestX = Math.max(rectX, Math.min(x, rectX + width));
+    const closestY = Math.max(rectY, Math.min(y, rectY + height));
+    const dx = x - closestX;
+    const dy = y - closestY;
+    return dx * dx + dy * dy < radius * radius;
+  }
+
   function collides(x, y) {
     const r = player.radius;
     if (x < mapBounds.left || x > mapBounds.right || y < mapBounds.top || y > mapBounds.bottom) return true;
-    return obstacles.some((item) => {
+    const hitsFurniture = obstacles.some((item) => {
       const top = item.type === "shelf" ? item.y - 17 : item.y;
-      return x + r > item.x && x - r < item.x + item.w && y + r > top && y - r < item.y + item.h;
-    })
-      || (x + r > exit.x - 4 && x - r < exit.x + exit.width + 4 && y + r > exit.y && y - r < exit.y + exit.height && !pickups.every((item) => item.found));
+      return circleIntersectsRect(x, y, r, item.x, top, item.w, item.y + item.h - top);
+    });
+    const doorLocked = !pickups.every((item) => item.found);
+    const hitsLockedDoor = doorLocked && circleIntersectsRect(x, y, r, exit.x - 4, exit.y, exit.width + 8, exit.height);
+    return hitsFurniture || hitsLockedDoor;
   }
 
   function movePlayer(delta) {
@@ -362,12 +374,23 @@
     dx /= length;
     dy /= length;
     player.facing = Math.atan2(dy, dx) + Math.PI / 2;
-    const step = player.speed * delta;
-    const previousX = player.x;
-    const previousY = player.y;
-    if (!collides(player.x + dx * step, player.y)) player.x += dx * step;
-    if (!collides(player.x, player.y + dy * step)) player.y += dy * step;
-    player.moving = player.x !== previousX || player.y !== previousY;
+    const distance = player.speed * delta;
+    if (distance <= 0) return;
+    const stepCount = Math.max(1, Math.ceil(distance / (player.radius * 0.4)));
+    const stepX = dx * distance / stepCount;
+    const stepY = dy * distance / stepCount;
+    let moved = false;
+    for (let step = 0; step < stepCount; step += 1) {
+      if (!collides(player.x + stepX, player.y)) {
+        player.x += stepX;
+        moved = true;
+      }
+      if (!collides(player.x, player.y + stepY)) {
+        player.y += stepY;
+        moved = true;
+      }
+    }
+    player.moving = moved;
   }
 
   function updateGame(delta) {
