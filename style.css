@@ -19,6 +19,7 @@ body {
 }
 
 button { font: inherit; }
+button:focus-visible, .brand:focus-visible { outline: 2px solid #d27a66; outline-offset: 3px; }
 
 .game-shell { width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 28px 0 20px; }
 .topbar { height: 58px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
