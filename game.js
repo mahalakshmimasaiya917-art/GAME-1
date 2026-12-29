@@ -43,6 +43,7 @@
       lightRadius: 270,
       playerStart: { x: 118, y: 440 },
       exit: { x: 862, y: 91, width: 54, height: 88 },
+      exitRequiredKeys: 3,
       creature: {
         x: 420, y: 318, patrolY: 318, minX: 420, maxX: 530,
         patrolSpeed: 43, chaseSpeed: 104, detectionRange: 180, loseRange: 245, captureGrace: 0.7
@@ -78,6 +79,7 @@
       lightRadius: 195,
       playerStart: { x: 110, y: 780 },
       exit: { x: 1410, y: 82, width: 54, height: 88 },
+      exitRequiredKeys: 3,
       creature: {
         x: 560, y: 255, patrolY: 255, minX: 560, maxX: 980,
         patrolSpeed: 52, chaseSpeed: 128, detectionRange: 300, loseRange: 410,
@@ -131,10 +133,57 @@
         { x: 1255, y: 420, w: 120, h: 56, type: "crate", axis: "x", amplitude: 75, frequency: 0.68, speed: 50, phase: 2.2, warningLabel: "ROLLING CARGO", warningRange: 160 },
         { x: 570, y: 295, w: 96, h: 58, type: "machine", axis: "x", amplitude: 52, frequency: 0.72, speed: 42, phase: 1.3, warningLabel: "SLIDING PRESS", warningRange: 145 }
       ]
+    },
+    "03": {
+      number: "03",
+      name: "Furnace Tunnels",
+      subtitle: "THE LAST DESCENT",
+      titlePrimary: "FURNACE",
+      titleEmphasis: "TUNNELS",
+      description: "Three keys. Two sealed passages. Find the way out.",
+      width: W,
+      height: H,
+      darkness: 0.88,
+      lightRadius: 235,
+      playerStart: { x: 80, y: 445 },
+      exit: { x: 862, y: 62, width: 54, height: 88 },
+      exitRequiredKeys: 3,
+      creature: {
+        x: 460, y: 278, patrolY: 278, minX: 390, maxX: 550,
+        patrolSpeed: 46, chaseSpeed: 78, detectionRange: 135, loseRange: 220,
+        lostSightTimeout: 1.8, captureGrace: 2.2,
+        patrolPoints: [{ x: 390, y: 278 }, { x: 550, y: 278 }]
+      },
+      walls: [
+        { x: 300, y: 35, w: 20, h: 170 },
+        { x: 300, y: 250, w: 20, h: 260 },
+        { x: 610, y: 35, w: 20, h: 220 },
+        { x: 610, y: 310, w: 20, h: 200 }
+      ],
+      doors: [
+        { x: 300, y: 205, w: 20, h: 45, requiredKeys: 1 },
+        { x: 610, y: 255, w: 20, h: 55, requiredKeys: 2 }
+      ],
+      roomLabels: [],
+      pickups: [
+        { x: 160, y: 100, phase: 0.7 },
+        { x: 470, y: 430, phase: 2.6 },
+        { x: 790, y: 430, phase: 4.8 }
+      ],
+      obstacles: [
+        { x: 142, y: 258, w: 112, h: 42, type: "shelf" },
+        { x: 388, y: 112, w: 88, h: 62, type: "crate" },
+        { x: 454, y: 332, w: 92, h: 40, type: "shelf" },
+        { x: 742, y: 185, w: 68, h: 104, type: "tank" },
+        { x: 820, y: 326, w: 66, h: 54, type: "crate" }
+      ],
+      movingObstacles: []
     }
   };
   const requestedLevel = new URLSearchParams(window.location.search).get("level");
-  const LEVEL = requestedLevel === "2" ? levelDefinitions["02"] : levelDefinitions["01"];
+  const LEVEL = requestedLevel === "2"
+    ? levelDefinitions["02"]
+    : requestedLevel === "3" ? levelDefinitions["03"] : levelDefinitions["01"];
   const mapWidth = LEVEL.width;
   const mapHeight = LEVEL.height;
   const mapBounds = { left: 32, right: mapWidth - 32, top: 35, bottom: mapHeight - 30 };
@@ -175,9 +224,12 @@
   let finished = false;
   let lastTime = 0;
   let elapsed = 0;
+  let victoryTime = -1;
+  let victoryShown = false;
   let soundOn = false;
   let audioContext = null;
   let humGain = null;
+  const victoryAnimationDuration = 1.35;
 
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
@@ -206,7 +258,7 @@
   }
 
   function drawBackground() {
-    if (LEVEL.number === "02") {
+    if (LEVEL.width > W) {
       drawExpandedBackground();
       return;
     }
@@ -418,7 +470,7 @@
   }
 
   function doorIsUnlocked(door) {
-    return pickups.filter((item) => item.found).length >= door.requiredKeys;
+    return collectedKeyCount() >= door.requiredKeys;
   }
 
   function obstacleBlocks(item, x, y, radius) {
@@ -458,7 +510,7 @@
   function creatureCanSeePlayer() {
     const distance = Math.hypot(player.x - creature.x, player.y - creature.y);
     if (distance > creature.detectionRange) return false;
-    if (LEVEL.number !== "02") return true;
+    if (LEVEL.number === "01") return true;
 
     const blockers = [
       ...walls,
@@ -466,7 +518,7 @@
       ...movingObstacles.map(obstacleBounds),
       ...doors.filter((door) => !doorIsUnlocked(door))
     ];
-    if (!allKeysCollected()) blockers.push({ x: exit.x - 4, y: exit.y, w: exit.width + 8, h: exit.height });
+    if (!exitIsUnlocked()) blockers.push({ x: exit.x - 4, y: exit.y, w: exit.width + 8, h: exit.height });
     return !blockers.some((rect) => lineIntersectsRect(creature.x, creature.y, player.x, player.y, rect));
   }
 
@@ -637,20 +689,27 @@
   }
 
   function drawExit() {
-    const unlocked = allKeysCollected();
+    const unlocked = exitIsUnlocked();
+    const opening = victoryTime < 0 ? 0 : Math.min(victoryTime / 0.8, 1);
+    const panelWidth = exit.width - 8;
+    const remainingPanelWidth = unlocked ? panelWidth * (1 - opening) : panelWidth;
     ctx.fillStyle = "#080909";
     ctx.fillRect(exit.x - 6, exit.y - 6, exit.width + 12, exit.height + 8);
+    ctx.fillStyle = unlocked ? "#d9c78e" : "#332b25";
+    ctx.fillRect(exit.x + 4, exit.y + 4, panelWidth, exit.height - 4);
     ctx.fillStyle = unlocked ? "#50503b" : "#332b25";
-    ctx.fillRect(exit.x, exit.y, exit.width, exit.height);
+    ctx.fillRect(exit.x + 4 + panelWidth - remainingPanelWidth, exit.y + 4, remainingPanelWidth, exit.height - 4);
     ctx.strokeStyle = unlocked ? "#aba278" : "#655748";
     ctx.lineWidth = 3;
     ctx.strokeRect(exit.x + 4, exit.y + 4, exit.width - 8, exit.height - 4);
-    ctx.strokeStyle = "#171918";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(exit.x + 9, exit.y + 44);
-    ctx.lineTo(exit.x + exit.width - 9, exit.y + 44);
-    ctx.stroke();
+    if (remainingPanelWidth > 0) {
+      ctx.strokeStyle = "#171918";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(exit.x + 9 + panelWidth - remainingPanelWidth, exit.y + 44);
+      ctx.lineTo(exit.x + exit.width - 9, exit.y + 44);
+      ctx.stroke();
+    }
     if (!unlocked) {
       const lockX = exit.x + exit.width / 2;
       ctx.strokeStyle = "#d1a26d";
@@ -663,13 +722,15 @@
       ctx.fillStyle = "#171615";
       ctx.fillRect(lockX - 1, exit.y + 37, 2, 5);
     }
-    ctx.fillStyle = unlocked ? "#d2ae62" : "#8a5942";
-    ctx.beginPath();
-    ctx.arc(exit.x + exit.width - 11, exit.y + 43, 3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = unlocked ? "#d7c78c" : "#b47a56";
+    if (remainingPanelWidth > 0) {
+      ctx.fillStyle = unlocked ? "#d2ae62" : "#8a5942";
+      ctx.beginPath();
+      ctx.arc(exit.x + exit.width - 11, exit.y + 43, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = unlocked ? "#e4d8ac" : "#b47a56";
     ctx.font = "9px monospace";
-    ctx.fillText(unlocked ? "EXIT" : "LOCKED", exit.x + 8, exit.y - 13);
+    ctx.fillText(unlocked ? (opening >= 1 ? "OPEN" : "EXIT") : "LOCKED", exit.x + 8, exit.y - 13);
   }
 
   function drawPickups() {
@@ -694,8 +755,12 @@
     });
   }
 
-  function allKeysCollected() {
-    return pickups.every((item) => item.found);
+  function collectedKeyCount() {
+    return pickups.filter((item) => item.found).length;
+  }
+
+  function exitIsUnlocked() {
+    return collectedKeyCount() >= LEVEL.exitRequiredKeys;
   }
 
   function drawPlayer() {
@@ -790,6 +855,7 @@
     drawPlayer();
     drawDarkness();
     ctx.restore();
+    drawVictoryAnimation();
     if (running) {
       const threat = Math.max(0, Math.sin(elapsed * 0.63 - 1.7)) * 0.08;
       if (threat > 0) {
@@ -797,6 +863,35 @@
         ctx.fillRect(0, 0, W, H);
       }
     }
+  }
+
+  function drawVictoryAnimation() {
+    if (victoryTime < 0) return;
+    const progress = Math.min(victoryTime / victoryAnimationDuration, 1);
+    const centerX = exit.x - camera.x + exit.width / 2;
+    const centerY = exit.y - camera.y + exit.height / 2;
+    const radius = 30 + progress * 150;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const glow = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
+    glow.addColorStop(0, `rgba(255, 232, 178, ${0.72 * (1 - progress)})`);
+    glow.addColorStop(1, "rgba(255, 204, 117, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255, 225, 160, ${0.8 * (1 - progress)})`;
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 16; i += 1) {
+      const angle = (Math.PI * 2 * i) / 16 + progress * 0.18;
+      const inner = 18 + progress * 18;
+      const outer = 36 + progress * 100;
+      ctx.beginPath();
+      ctx.moveTo(centerX + Math.cos(angle) * inner, centerY + Math.sin(angle) * inner);
+      ctx.lineTo(centerX + Math.cos(angle) * outer, centerY + Math.sin(angle) * outer);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function updateCamera() {
@@ -820,7 +915,7 @@
     const hitsWalls = walls.some((wall) => circleIntersectsRect(x, y, r, wall.x, wall.y, wall.w, wall.h));
     const hitsInteriorDoor = doors.some((door) => !doorIsUnlocked(door)
       && circleIntersectsRect(x, y, r, door.x, door.y, door.w, door.h));
-    const doorLocked = !allKeysCollected();
+    const doorLocked = !exitIsUnlocked();
     const hitsLockedDoor = doorLocked && circleIntersectsRect(x, y, r, exit.x - 4, exit.y, exit.width + 8, exit.height);
     return hitsFurniture || hitsWalls || hitsInteriorDoor || hitsLockedDoor;
   }
@@ -833,7 +928,7 @@
     const hitsWalls = walls.some((wall) => circleIntersectsRect(x, y, r, wall.x, wall.y, wall.w, wall.h));
     const hitsInteriorDoor = doors.some((door) => !doorIsUnlocked(door)
       && circleIntersectsRect(x, y, r, door.x, door.y, door.w, door.h));
-    const doorLocked = !allKeysCollected();
+    const doorLocked = !exitIsUnlocked();
     const hitsLockedDoor = doorLocked && circleIntersectsRect(x, y, r, exit.x - 4, exit.y, exit.width + 8, exit.height);
     return hitsFurniture || hitsWalls || hitsInteriorDoor || hitsLockedDoor;
   }
@@ -901,7 +996,7 @@
   }
 
   function updateCreature(delta) {
-    if (LEVEL.number === "02") {
+    if (LEVEL.number !== "01") {
       updateDangerousCreature(delta);
     } else {
       const distanceToPlayer = Math.hypot(player.x - creature.x, player.y - creature.y);
@@ -1023,7 +1118,42 @@
     player.moving = moved;
   }
 
+  function nextLevelNumber() {
+    if (LEVEL.number === "01") return "2";
+    if (LEVEL.number === "02") return "3";
+    return null;
+  }
+
+  function showVictoryScreen() {
+    victoryTime = -1;
+    victoryShown = true;
+    finished = true;
+    running = false;
+    endingTitle.innerHTML = `LEVEL ${LEVEL.number}<br><em>COMPLETE.</em>`;
+    endingCopy.textContent = LEVEL.number === "01"
+      ? "The keys release the lock and the exit swings open. You made it out of the basement."
+      : LEVEL.number === "02"
+        ? "Every key powered the exit lock. You escape the dangerous basement and descend toward the furnace tunnels."
+        : "The last lock releases. You leave the furnace tunnels behind and reach the surface.";
+    endingEyebrow.textContent = `LEVEL ${LEVEL.number} · RUN COMPLETE`;
+    startButton.hidden = LEVEL.number === "01";
+    startButton.innerHTML = `REPLAY LEVEL ${LEVEL.number} <span>→</span>`;
+    const nextLevel = nextLevelNumber();
+    const nextLevelButton = document.getElementById("nextLevelButton");
+    nextLevelButton.hidden = !nextLevel;
+    if (nextLevel) nextLevelButton.innerHTML = `NEXT LEVEL ${nextLevel.padStart(2, "0")} <span>→</span>`;
+    threatWarning.hidden = true;
+    hazardWarning.hidden = true;
+    showPage("endingPage");
+    statusText.textContent = `LEVEL ${LEVEL.number} COMPLETE`;
+  }
+
   function updateGame(delta) {
+    if (victoryTime >= 0) {
+      victoryTime = Math.min(victoryTime + delta, victoryAnimationDuration);
+      if (victoryTime >= victoryAnimationDuration) showVictoryScreen();
+      return;
+    }
     if (!running || paused || finished) return;
     elapsed += delta;
     updateMovingObstacles(delta);
@@ -1047,35 +1177,30 @@
     pickups.forEach((item) => {
       if (!item.found && Math.hypot(player.x - item.x, player.y - item.y) < 25) {
         item.found = true;
-        const found = pickups.filter((pickup) => pickup.found).length;
+        const found = collectedKeyCount();
         keyCount.textContent = String(found);
         keySlots[found - 1].classList.add("found");
         const remaining = pickups.length - found;
-        const doorUpdate = LEVEL.number === "02" && found < 3
-          ? `The ${found === 1 ? "first" : "second"} inner door unlocks. `
+        const doorUpdate = doors.some((door) => door.requiredKeys === found)
+          ? "A sealed passage clicks open. "
           : "";
         objective.textContent = found === pickups.length
-          ? "All keys connected. The exit is unlocked."
+          ? "All keys connected. Exit unlocked; reach the door."
           : `${doorUpdate}${remaining} key${remaining === 1 ? "" : "s"} still hidden in the dark.`;
       }
     });
-    if (allKeysCollected()
+    if (exitIsUnlocked()
       && player.x > exit.x - 18 && player.x < exit.x + exit.width + 18
       && player.y > exit.y - 18 && player.y < exit.y + exit.height + 18) {
-      finished = true;
       running = false;
-      endingTitle.innerHTML = `LEVEL ${LEVEL.number}<br><em>COMPLETE.</em>`;
-      endingCopy.textContent = LEVEL.number === "01"
-        ? "The keys release the lock and the exit swings open. You made it out of the basement."
-        : "The keys release the final lock. You escape the dangerous basement and return to the surface.";
-      endingEyebrow.textContent = `LEVEL ${LEVEL.number} · RUN COMPLETE`;
-      startButton.hidden = LEVEL.number === "01";
-      startButton.innerHTML = `REPLAY LEVEL ${LEVEL.number} <span>→</span>`;
-      document.getElementById("nextLevelButton").hidden = LEVEL.number !== "01";
+      victoryTime = 0;
+      clearInputs();
       threatWarning.hidden = true;
       hazardWarning.hidden = true;
-      showPage("endingPage");
-      statusText.textContent = `LEVEL ${LEVEL.number} COMPLETE`;
+      syncPauseControls();
+      objective.textContent = "The key circuit opens the exit. Escape!";
+      statusText.textContent = "EXIT OPEN";
+      stopHum();
     }
   }
 
@@ -1092,6 +1217,9 @@
     document.querySelectorAll(".overlay-page").forEach((page) => {
       page.hidden = page.id !== pageId;
     });
+    const isVictory = pageId === "endingPage" && victoryShown;
+    overlay.classList.toggle("victory", isVictory);
+    document.getElementById("endingPage").classList.toggle("victory", isVictory);
     overlay.classList.remove("hidden");
     syncPauseControls();
     if (pageId === "mainMenu" && soundOn) startHum();
@@ -1158,8 +1286,10 @@
   }
 
   function openNextLevel() {
+    const nextLevel = nextLevelNumber();
+    if (!finished || !nextLevel) return;
     const nextLevelUrl = new URL(window.location.href);
-    nextLevelUrl.searchParams.set("level", "2");
+    nextLevelUrl.searchParams.set("level", nextLevel);
     nextLevelUrl.searchParams.set("start", "1");
     window.location.assign(nextLevelUrl.href);
   }
@@ -1182,6 +1312,8 @@
     if (running || paused) finished = true;
     running = false;
     paused = false;
+    victoryTime = -1;
+    victoryShown = false;
     clearInputs();
     objective.textContent = `Find ${pickups.length} keys in ${LEVEL.name}. Unlock the exit.`;
     statusText.textContent = "SIGNAL UNSTABLE";
@@ -1189,6 +1321,8 @@
   }
 
   function resetGame() {
+    victoryTime = -1;
+    victoryShown = false;
     player.x = LEVEL.playerStart.x;
     player.y = LEVEL.playerStart.y;
     player.facing = -Math.PI / 2;

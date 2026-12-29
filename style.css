@@ -68,6 +68,7 @@ canvas { display: block; width: 100%; height: 100%; }
 .overlay::before { background: radial-gradient(ellipse at 18% 80%, #7d27231c 0, transparent 42%), radial-gradient(ellipse at 76% 18%, #91826312 0, transparent 38%); animation: fog-drift 18s ease-in-out infinite alternate; }
 .overlay::after { background: linear-gradient(110deg, transparent 35%, #c5b99b08 48%, transparent 62%); animation: light-pass 11s ease-in-out infinite; }
 .overlay.hidden { visibility: hidden; opacity: 0; pointer-events: none; }
+.overlay.victory { background: radial-gradient(ellipse at 50% 46%, #8b693126 0, #050707d9 62%); }
 .overlay-page { position: relative; z-index: 1; }
 .overlay-page[hidden] { display: none !important; }
 .menu-screen { display: grid; grid-template-columns: 1fr minmax(245px, .76fr); align-items: center; gap: 42px; width: min(760px, 92%); min-height: 100%; margin: auto; padding: 32px 28px; }
@@ -85,6 +86,8 @@ canvas { display: block; width: 100%; height: 100%; }
 .menu-footnote { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; align-self: end; color: #827c70; font-family: Consolas, "Courier New", monospace; font-size: 8px; letter-spacing: .16em; }
 .menu-footnote .live-dot { width: 5px; height: 5px; }
 .overlay-card { width: min(450px, 88%); padding: 25px; text-align: center; text-shadow: 0 2px 12px #000; }
+.overlay-card.victory { animation: victory-arrive .65s cubic-bezier(.18, .8, .25, 1) both; }
+.overlay-card.victory h2 em { color: #e2c47f; text-shadow: 0 0 20px #e2c47f66; animation: victory-glow 1.4s ease-in-out infinite alternate; }
 .overlay-card h2 { margin: 12px 0 10px; color: #e7e1d6; font-size: clamp(25px, 4vw, 35px); line-height: 1; letter-spacing: -.035em; }
 .overlay-card p { max-width: 350px; margin: 0 auto 18px; color: #b0aea6; font-size: 12px; line-height: 1.65; }
 .primary-button { padding: 13px 17px; border: 1px solid #b95444; color: #f0e9dd; background: #8e372c; cursor: pointer; font-family: Consolas, "Courier New", monospace; font-size: 10px; letter-spacing: .12em; transition: background .2s, transform .2s; }
@@ -112,6 +115,8 @@ kbd { padding: 3px 4px; border: 1px solid #555550; color: #b1aea5; background: #
 @keyframes light-pass { 0%, 60% { transform: translateX(-35%); opacity: 0; } 75% { opacity: .8; } 100% { transform: translateX(35%); opacity: 0; } }
 @keyframes threat-pulse { from { background: #160a09d9; } to { background: #441511ed; } }
 @keyframes hazard-pulse { from { border-color: #c28b4d66; } to { border-color: #f0b350; } }
+@keyframes victory-arrive { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes victory-glow { from { text-shadow: 0 0 10px #e2c47f33; } to { text-shadow: 0 0 24px #e2c47faa; } }
 
 @media (max-width: 650px) {
   .game-shell { width: calc(100% - 24px); padding-top: 12px; }
@@ -135,6 +140,8 @@ kbd { padding: 3px 4px; border: 1px solid #555550; color: #b1aea5; background: #
   .overlay-card p { margin-bottom: 12px; font-size: 10px; }
   .overlay-card h2 { font-size: clamp(22px, 5vw, 30px); }
   .page-actions { margin-top: 13px; }
+  #endingPage .page-actions { display: grid; grid-template-columns: 1fr; gap: 5px; }
+  #endingPage .page-actions button { width: 100%; }
   .tutorial-controls { gap: 6px; padding: 9px; }
   .game-title { top: 12px; left: 12px; }
   .game-title span { font-size: 7px; }
@@ -175,4 +182,5 @@ kbd { padding: 3px 4px; border: 1px solid #555550; color: #b1aea5; background: #
   .overlay::before, .overlay::after { animation: none !important; }
   .threat-warning.urgent { animation: none !important; }
   .hazard-warning { animation: none !important; }
+  .overlay-card.victory, .overlay-card.victory h2 em { animation: none !important; }
 }
