@@ -86,15 +86,6 @@ kbd { padding: 3px 4px; border: 1px solid #555550; color: #b1aea5; background: #
 .tutorial-controls > div { display: flex; align-items: center; gap: 4px; color: #b6b1a7; font-family: Consolas, "Courier New", monospace; font-size: 9px; }
 .tutorial-controls > div > span:last-child { margin-left: 9px; }
 .tutorial-controls .key-symbol { width: 65px; color: #e6c27a; text-align: center; font-size: 15px; }
-.survivor-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.survivor-option { display: grid; justify-items: center; gap: 7px; padding: 12px 5px; border: 1px solid #b6a9872a; color: #c9c4b8; background: #07080899; cursor: pointer; }
-.survivor-option.selected, .survivor-option:hover { border-color: #c06a58; background: #351c18a8; }
-.survivor-option strong { font-family: Consolas, "Courier New", monospace; font-size: 8px; letter-spacing: .07em; }
-.survivor-option small { color: #88877f; font-size: 9px; }
-.survivor-swatch { display: block; width: 29px; height: 37px; border: 1px solid #c1b89b66; border-radius: 48% 48% 25% 25%; box-shadow: inset 0 7px 0 -3px #aaa18e; }
-.swatch-field { background: #41483c; }
-.swatch-ash { background: #55595a; }
-.swatch-blood { background: #60352f; }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-top: 1px solid #b6a9872a; border-bottom: 1px solid #b6a9872a; text-align: left; }
 .setting-row strong, .setting-row small { display: block; }
 .setting-row strong { color: #d7d1c5; font-family: Consolas, "Courier New", monospace; font-size: 10px; letter-spacing: .1em; }
@@ -128,10 +119,6 @@ kbd { padding: 3px 4px; border: 1px solid #555550; color: #b1aea5; background: #
   .overlay-card h2 { font-size: clamp(22px, 5vw, 30px); }
   .page-actions { margin-top: 13px; }
   .tutorial-controls { gap: 6px; padding: 9px; }
-  .survivor-option { gap: 4px; padding: 8px 3px; }
-  .survivor-swatch { width: 23px; height: 29px; }
-  .survivor-option strong { font-size: 7px; }
-  .survivor-option small { font-size: 8px; }
   .game-title { top: 12px; left: 12px; }
   .game-title span { font-size: 7px; }
   .game-title strong { font-size: 8px; }

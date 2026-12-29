@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b0d">
+  <meta name="description" content="Customize and save your survivor for Basement Escape.">
+  <title>Survivor Record · G0231: Basement Escape</title>
+  <link rel="stylesheet" href="character.css">
+</head>
+<body>
+  <main class="character-shell">
+    <header class="character-header">
+      <a class="brand" href="index.html" aria-label="Return to the main menu">
+        <span class="brand-mark">G</span>
+        <span><strong>G0231</strong><small>BASEMENT ESCAPE</small></span>
+      </a>
+      <span class="record-label"><i></i> SURVIVOR RECORD / 01</span>
+      <a class="menu-link" href="index.html">MAIN MENU <span>↗</span></a>
+    </header>
+
+    <section class="character-intro">
+      <p class="eyebrow">PERSONNEL FILE · LOCAL SAVE</p>
+      <h1>MAKE IT <em>YOURS.</em></h1>
+      <p>Choose your survivor's look. Your saved character will follow you into the basement.</p>
+    </section>
+
+    <section class="character-editor" aria-label="Character customization">
+      <div class="preview-card">
+        <div class="preview-heading">
+          <span class="eyebrow">LIVE PREVIEW</span>
+          <span class="preview-status"><i></i> READY</span>
+        </div>
+        <div class="preview-stage">
+          <canvas id="characterPreview" width="320" height="360" aria-label="Live preview of your customized survivor"></canvas>
+          <div class="preview-name" id="previewName">FIELD COAT · MOSS</div>
+        </div>
+        <p class="preview-caption">APPEARANCE UPDATES AS YOU SELECT</p>
+      </div>
+
+      <div class="customization-panel">
+        <h2>BUILD YOUR SURVIVOR</h2>
+        <p class="panel-intro">Mix and match each detail. Save when you're ready.</p>
+        <section class="choice-section">
+          <h3>01 <span>APPEARANCE</span></h3>
+          <div class="choice-grid" id="appearanceChoices" role="group" aria-label="Skin appearance"></div>
+        </section>
+        <section class="choice-section">
+          <h3>02 <span>HAIRSTYLE</span></h3>
+          <div class="choice-grid" id="hairstyleChoices" role="group" aria-label="Hairstyle"></div>
+        </section>
+        <section class="choice-section">
+          <h3>03 <span>OUTFIT</span></h3>
+          <div class="choice-grid" id="outfitChoices" role="group" aria-label="Outfit"></div>
+        </section>
+        <section class="choice-section">
+          <h3>04 <span>COLOUR</span></h3>
+          <div class="choice-grid color-grid" id="colorChoices" role="group" aria-label="Outfit color"></div>
+        </section>
+      </div>
+    </section>
+
+    <footer class="editor-footer">
+      <a class="back-link" href="index.html">← BACK TO MAIN MENU</a>
+      <p class="save-status" id="saveStatus" role="status" aria-live="polite">Choose your look, then save it.</p>
+      <div class="save-actions">
+        <button class="reset-button" id="resetCharacter" type="button">RESET</button>
+        <button class="save-button" id="saveCharacter" type="button">SAVE CHARACTER</button>
+        <button class="save-play-button" id="saveAndPlay" type="button">SAVE &amp; PLAY <span>→</span></button>
+      </div>
+    </footer>
+  </main>
+  <script src="character-config.js"></script>
+  <script src="character.js"></script>
+</body>
+</html>

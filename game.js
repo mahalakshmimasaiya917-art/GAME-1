@@ -20,12 +20,10 @@
   const keySlots = [...document.querySelectorAll(".key-slots i")];
   const soundToggle = document.getElementById("soundToggle");
   const soundState = document.getElementById("soundState");
-  const outfits = {
-    field: { coat: "#41483c", trim: "#777363" },
-    ash: { coat: "#55595a", trim: "#9b9990" },
-    blood: { coat: "#60352f", trim: "#b47a68" }
-  };
-  let selectedOutfit = "field";
+  const characterLoad = window.BasementCharacter.load();
+  let selectedCharacter = characterLoad.character;
+  let characterLoadError = characterLoad.error;
+  if (characterLoadError) statusText.textContent = "CHARACTER SAVE ISSUE";
   const W = 960;
   const H = 540;
   const keys = new Set();
@@ -239,25 +237,13 @@
   }
 
   function drawPlayer() {
-    ctx.save();
     const stepBob = player.moving ? Math.sin(elapsed * 18) * 1.5 : 0;
-    ctx.translate(player.x, player.y + stepBob);
-    ctx.rotate(player.facing);
-    ctx.fillStyle = "#060707";
-    ctx.beginPath();
-    ctx.ellipse(0, 8, 14, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = outfits[selectedOutfit].coat;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 9, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = outfits[selectedOutfit].trim;
-    ctx.beginPath();
-    ctx.arc(0, -8, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#d4bd7a";
-    ctx.fillRect(-3, -18, 6, 3);
-    ctx.restore();
+    window.BasementCharacter.draw(ctx, selectedCharacter, {
+      x: player.x,
+      y: player.y,
+      facing: player.facing,
+      bob: stepBob
+    });
   }
 
   function drawCreature() {
@@ -432,7 +418,7 @@
     finished = false;
     lastTime = 0;
     overlay.classList.add("hidden");
-    statusText.textContent = "SIGNAL UNSTABLE";
+    statusText.textContent = characterLoadError ? "CHARACTER SAVE ISSUE" : "SIGNAL UNSTABLE";
     objective.textContent = "Find the keys. Reach the exit.";
     if (soundOn) startHum();
   }
@@ -502,16 +488,14 @@
       showPage(button.dataset.page);
     });
   });
-  document.querySelectorAll("[data-outfit]").forEach((button) => {
-    button.addEventListener("click", () => {
-      selectedOutfit = button.dataset.outfit;
-      document.querySelectorAll("[data-outfit]").forEach((option) => {
-        const selected = option === button;
-        option.classList.toggle("selected", selected);
-        option.setAttribute("aria-pressed", String(selected));
-      });
-      draw();
-    });
+  window.addEventListener("storage", (event) => {
+    if (event.key !== window.BasementCharacter.storageKey && event.key !== null) return;
+    const updated = window.BasementCharacter.load();
+    selectedCharacter = updated.character;
+    characterLoadError = updated.error;
+    if (characterLoadError) statusText.textContent = "CHARACTER SAVE ISSUE";
+    else if (statusText.textContent === "CHARACTER SAVE ISSUE") statusText.textContent = "SIGNAL UNSTABLE";
+    draw();
   });
   document.getElementById("closeTabButton").addEventListener("click", () => {
     window.close();
