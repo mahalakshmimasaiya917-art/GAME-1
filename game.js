@@ -1,0 +1,430 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const darknessCanvas = document.createElement("canvas");
+  darknessCanvas.width = 960;
+  darknessCanvas.height = 540;
+  const darknessContext = darknessCanvas.getContext("2d");
+  const overlay = document.getElementById("overlay");
+  const startButton = document.getElementById("startButton");
+  const overlayTitle = document.getElementById("overlayTitle");
+  const overlayCopy = document.getElementById("overlayCopy");
+  const overlayEyebrow = document.getElementById("overlayEyebrow");
+  const keyCount = document.getElementById("keyCount");
+  const objective = document.getElementById("objective");
+  const statusText = document.getElementById("statusText");
+  const keySlots = [...document.querySelectorAll(".key-slots i")];
+  const soundToggle = document.getElementById("soundToggle");
+  const soundState = document.getElementById("soundState");
+  const W = 960;
+  const H = 540;
+  const keys = new Set();
+  const heldTouch = new Set();
+
+  const player = { x: 118, y: 440, radius: 11, speed: 170, facing: -Math.PI / 2 };
+  const exit = { x: 862, y: 91, width: 54, height: 88 };
+  const pickups = [
+    { x: 327, y: 139, found: false, phase: 0.1 },
+    { x: 584, y: 399, found: false, phase: 2.2 },
+    { x: 778, y: 245, found: false, phase: 4.1 }
+  ];
+  const obstacles = [
+    { x: 176, y: 131, w: 118, h: 42, type: "shelf" },
+    { x: 390, y: 243, w: 111, h: 49, type: "crate" },
+    { x: 673, y: 125, w: 72, h: 92, type: "tank" },
+    { x: 266, y: 343, w: 122, h: 40, type: "shelf" },
+    { x: 548, y: 179, w: 55, h: 46, type: "crate" },
+    { x: 744, y: 370, w: 103, h: 63, type: "crate" }
+  ];
+
+  let running = false;
+  let finished = false;
+  let lastTime = 0;
+  let elapsed = 0;
+  let soundOn = false;
+  let audioContext = null;
+  let humGain = null;
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+    draw();
+  }
+
+  function drawBackground() {
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#252421");
+    bg.addColorStop(0.56, "#25231f");
+    bg.addColorStop(0.57, "#171816");
+    bg.addColorStop(1, "#101211");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = "#4a4740";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 309);
+    ctx.lineTo(W, 309);
+    ctx.stroke();
+    ctx.strokeStyle = "#373632";
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= W; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 309);
+      ctx.stroke();
+    }
+    for (let y = 30; y < 309; y += 46) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "#252724";
+    for (let x = -200; x < W + 220; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(480, 310);
+      ctx.lineTo(x, H);
+      ctx.stroke();
+    }
+    for (let y = 353; y < H; y += 41) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = "#121414";
+    ctx.fillRect(0, 0, W, 16);
+    ctx.fillRect(0, H - 11, W, 11);
+    ctx.fillStyle = "#514c40";
+    ctx.fillRect(845, 45, 87, 5);
+    ctx.fillStyle = "#827455";
+    ctx.fillRect(859, 48, 3, 5);
+    ctx.fillRect(875, 48, 3, 5);
+    ctx.fillRect(891, 48, 3, 5);
+
+    // A flickering ceiling tube makes the room feel inhabited without hiding the layout.
+    const flicker = 0.45 + Math.sin(elapsed * 11) * 0.035 + Math.sin(elapsed * 3.2) * 0.04;
+    ctx.save();
+    ctx.globalAlpha = flicker;
+    ctx.shadowColor = "#c7b995";
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = "#8b8064";
+    ctx.fillRect(431, 28, 93, 4);
+    ctx.restore();
+
+    ctx.fillStyle = "#453d32";
+    ctx.font = "10px monospace";
+    ctx.fillText("BOILER ROOM  //  04-B", 34, 291);
+    ctx.fillStyle = "#534c3e";
+    ctx.fillRect(76, 222, 41, 47);
+    ctx.fillStyle = "#272a27";
+    ctx.fillRect(80, 226, 33, 39);
+    ctx.fillStyle = "#625b48";
+    ctx.fillRect(104, 243, 4, 4);
+
+    ctx.strokeStyle = "#615846";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(606, 0);
+    ctx.lineTo(606, 56);
+    ctx.lineTo(628, 78);
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(628, 82, 6, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  function drawObstacle(item) {
+    ctx.save();
+    ctx.fillStyle = "#08090966";
+    ctx.fillRect(item.x + 7, item.y + item.h, item.w, 9);
+    if (item.type === "shelf") {
+      ctx.fillStyle = "#49443a";
+      ctx.fillRect(item.x, item.y, item.w, 7);
+      ctx.fillRect(item.x + 5, item.y + 7, 5, item.h - 7);
+      ctx.fillRect(item.x + item.w - 10, item.y + 7, 5, item.h - 7);
+      ctx.fillStyle = "#282a26";
+      ctx.fillRect(item.x + 16, item.y - 14, 21, 14);
+      ctx.fillRect(item.x + 53, item.y - 9, 28, 9);
+      ctx.fillStyle = "#68563f";
+      ctx.fillRect(item.x + 87, item.y - 17, 15, 17);
+    } else if (item.type === "tank") {
+      ctx.fillStyle = "#343934";
+      ctx.fillRect(item.x + 9, item.y + 7, item.w - 18, item.h - 7);
+      ctx.fillStyle = "#50554c";
+      ctx.beginPath();
+      ctx.ellipse(item.x + item.w / 2, item.y + 7, (item.w - 18) / 2, 8, 0, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = "#252925";
+      ctx.fillRect(item.x + 13, item.y + item.h - 10, item.w - 26, 10);
+      ctx.fillStyle = "#88734c";
+      ctx.fillRect(item.x + item.w / 2 - 2, item.y + 20, 4, 16);
+    } else {
+      ctx.fillStyle = "#51483a";
+      ctx.fillRect(item.x, item.y, item.w, item.h);
+      ctx.strokeStyle = "#74644c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(item.x + 4, item.y + 4, item.w - 8, item.h - 8);
+      ctx.beginPath();
+      ctx.moveTo(item.x + 5, item.y + 5);
+      ctx.lineTo(item.x + item.w - 5, item.y + item.h - 5);
+      ctx.moveTo(item.x + item.w - 5, item.y + 5);
+      ctx.lineTo(item.x + 5, item.y + item.h - 5);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawExit() {
+    const unlocked = pickups.every((item) => item.found);
+    ctx.fillStyle = "#080909";
+    ctx.fillRect(exit.x - 6, exit.y - 6, exit.width + 12, exit.height + 8);
+    ctx.fillStyle = unlocked ? "#50503b" : "#332b25";
+    ctx.fillRect(exit.x, exit.y, exit.width, exit.height);
+    ctx.strokeStyle = unlocked ? "#aba278" : "#655748";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(exit.x + 4, exit.y + 4, exit.width - 8, exit.height - 4);
+    ctx.strokeStyle = "#171918";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(exit.x + 9, exit.y + 44);
+    ctx.lineTo(exit.x + exit.width - 9, exit.y + 44);
+    ctx.stroke();
+    ctx.fillStyle = unlocked ? "#d2ae62" : "#8a5942";
+    ctx.beginPath();
+    ctx.arc(exit.x + exit.width - 11, exit.y + 43, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = unlocked ? "#d7c78c" : "#b47a56";
+    ctx.font = "9px monospace";
+    ctx.fillText(unlocked ? "EXIT" : "LOCKED", exit.x + 8, exit.y - 13);
+  }
+
+  function drawPickups() {
+    pickups.forEach((item) => {
+      if (item.found) return;
+      const pulse = 0.65 + Math.sin(elapsed * 3 + item.phase) * 0.2;
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.shadowColor = "#e3b764";
+      ctx.shadowBlur = 15;
+      ctx.strokeStyle = "#e6c27a";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(item.x, item.y, 6, 0, Math.PI * 2);
+      ctx.moveTo(item.x + 6, item.y);
+      ctx.lineTo(item.x + 16, item.y);
+      ctx.lineTo(item.x + 16, item.y + 4);
+      ctx.moveTo(item.x + 11, item.y);
+      ctx.lineTo(item.x + 11, item.y + 4);
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  function drawPlayer() {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.facing);
+    ctx.fillStyle = "#060707";
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 14, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#272c2a";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 9, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#777363";
+    ctx.beginPath();
+    ctx.arc(0, -8, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#d4bd7a";
+    ctx.fillRect(-3, -18, 6, 3);
+    ctx.restore();
+  }
+
+  function drawDarkness() {
+    const dctx = darknessContext;
+    dctx.clearRect(0, 0, W, H);
+    dctx.fillStyle = "rgba(0, 0, 0, 0.83)";
+    dctx.fillRect(0, 0, W, H);
+    const flicker = running ? 0.93 + Math.sin(elapsed * 16) * 0.018 : 0.98;
+    const light = dctx.createRadialGradient(player.x, player.y, 30, player.x, player.y, 260 * flicker);
+    light.addColorStop(0, "rgba(0, 0, 0, 0.98)");
+    light.addColorStop(0.45, "rgba(0, 0, 0, 0.8)");
+    light.addColorStop(1, "rgba(0, 0, 0, 0)");
+    dctx.globalCompositeOperation = "destination-out";
+    dctx.fillStyle = light;
+    dctx.beginPath();
+    dctx.arc(player.x, player.y, 270 * flicker, 0, Math.PI * 2);
+    dctx.fill();
+    dctx.globalCompositeOperation = "source-over";
+    ctx.drawImage(darknessCanvas, 0, 0);
+  }
+
+  function draw() {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, W, H);
+    drawBackground();
+    drawExit();
+    obstacles.forEach(drawObstacle);
+    drawPickups();
+    drawPlayer();
+    drawDarkness();
+    if (running) {
+      const threat = Math.max(0, Math.sin(elapsed * 0.63 - 1.7)) * 0.08;
+      if (threat > 0) {
+        ctx.fillStyle = `rgba(94, 16, 13, ${threat})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+  }
+
+  function collides(x, y) {
+    const r = player.radius;
+    if (x < 27 || x > W - 27 || y < 30 || y > H - 24) return true;
+    return obstacles.some((item) => x + r > item.x && x - r < item.x + item.w && y + r > item.y && y - r < item.y + item.h)
+      || (x + r > exit.x - 4 && x - r < exit.x + exit.width + 4 && y + r > exit.y && y - r < exit.y + exit.height && !pickups.every((item) => item.found));
+  }
+
+  function movePlayer(delta) {
+    let dx = 0;
+    let dy = 0;
+    if (keys.has("arrowleft") || keys.has("a") || heldTouch.has("left")) dx -= 1;
+    if (keys.has("arrowright") || keys.has("d") || heldTouch.has("right")) dx += 1;
+    if (keys.has("arrowup") || keys.has("w") || heldTouch.has("up")) dy -= 1;
+    if (keys.has("arrowdown") || keys.has("s") || heldTouch.has("down")) dy += 1;
+    if (!dx && !dy) return;
+    const length = Math.hypot(dx, dy);
+    dx /= length;
+    dy /= length;
+    player.facing = Math.atan2(dy, dx) + Math.PI / 2;
+    const step = player.speed * delta;
+    if (!collides(player.x + dx * step, player.y)) player.x += dx * step;
+    if (!collides(player.x, player.y + dy * step)) player.y += dy * step;
+  }
+
+  function updateGame(delta) {
+    if (!running || finished) return;
+    elapsed += delta;
+    movePlayer(delta);
+    pickups.forEach((item) => {
+      if (!item.found && Math.hypot(player.x - item.x, player.y - item.y) < 25) {
+        item.found = true;
+        const found = pickups.filter((pickup) => pickup.found).length;
+        keyCount.textContent = String(found);
+        keySlots[found - 1].classList.add("found");
+        objective.textContent = found === pickups.length ? "The exit is open. Run." : `${pickups.length - found} key${pickups.length - found === 1 ? "" : "s"} still hidden in the dark.`;
+      }
+    });
+    if (pickups.every((item) => item.found)
+      && player.x > exit.x - 18 && player.x < exit.x + exit.width + 18
+      && player.y > exit.y - 18 && player.y < exit.y + exit.height + 18) {
+      finished = true;
+      running = false;
+      showOverlay("YOU MADE IT OUT", "The door slams shut behind you. For now, you are safe.", "INCIDENT CLOSED · 04-B", "PLAY AGAIN");
+      statusText.textContent = "EXIT FOUND";
+    }
+  }
+
+  function frame(time) {
+    const delta = Math.min((time - (lastTime || time)) / 1000, 0.05);
+    lastTime = time;
+    updateGame(delta);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  function showOverlay(title, copy, eyebrow, buttonText) {
+    overlayTitle.innerHTML = title === "YOU MADE IT OUT" ? "You made<br><em>it out</em>" : "Basement<br><em>Escape</em>";
+    overlayCopy.textContent = copy;
+    overlayEyebrow.textContent = eyebrow;
+    startButton.innerHTML = `${buttonText} <span>→</span>`;
+    overlay.classList.remove("hidden");
+  }
+
+  function startGame() {
+    if (finished) resetGame();
+    running = true;
+    finished = false;
+    lastTime = 0;
+    overlay.classList.add("hidden");
+    statusText.textContent = "SIGNAL UNSTABLE";
+    objective.textContent = "Find the keys. Reach the exit.";
+    if (soundOn) startHum();
+  }
+
+  function resetGame() {
+    player.x = 118;
+    player.y = 440;
+    player.facing = -Math.PI / 2;
+    pickups.forEach((item) => { item.found = false; });
+    keyCount.textContent = "0";
+    keySlots.forEach((slot) => slot.classList.remove("found"));
+    elapsed = 0;
+  }
+
+  function startHum() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    if (!audioContext) {
+      audioContext = new AudioContextClass();
+      const oscillator = audioContext.createOscillator();
+      humGain = audioContext.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = 48;
+      humGain.gain.value = 0.012;
+      oscillator.connect(humGain);
+      humGain.connect(audioContext.destination);
+      oscillator.start();
+    }
+    if (audioContext.state === "suspended") audioContext.resume();
+    humGain.gain.setTargetAtTime(0.012, audioContext.currentTime, 0.15);
+  }
+
+  function stopHum() {
+    if (audioContext && humGain) humGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.1);
+  }
+
+  window.addEventListener("keydown", (event) => {
+    const key = event.key.toLowerCase();
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+    keys.add(key);
+    if ((key === "enter" || key === " ") && !running) startGame();
+  });
+  window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
+  window.addEventListener("blur", () => { keys.clear(); heldTouch.clear(); });
+  startButton.addEventListener("click", startGame);
+  window.addEventListener("resize", resizeCanvas);
+
+  document.querySelectorAll("[data-move]").forEach((button) => {
+    const direction = button.dataset.move;
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      heldTouch.add(direction);
+      button.setPointerCapture(event.pointerId);
+    });
+    const release = () => heldTouch.delete(direction);
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointercancel", release);
+    button.addEventListener("lostpointercapture", release);
+  });
+
+  soundToggle.addEventListener("click", () => {
+    soundOn = !soundOn;
+    soundToggle.setAttribute("aria-pressed", String(soundOn));
+    soundState.textContent = soundOn ? "ON" : "OFF";
+    if (soundOn && running) startHum();
+    else stopHum();
+  });
+
+  resizeCanvas();
+  requestAnimationFrame(frame);
+})();

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b0d">
+  <meta name="description" content="G0231: Basement Escape — a small 2D canvas horror game.">
+  <title>G0231: Basement Escape</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="G0231 Basement Escape home">
+        <span class="brand-mark">G</span>
+        <span><strong>G0231</strong><small>BASEMENT ESCAPE</small></span>
+      </a>
+      <div class="objective"><span class="live-dot"></span><span id="objective">Find the keys. Reach the exit.</span></div>
+      <button class="sound-button" id="soundToggle" type="button" aria-pressed="false" aria-label="Toggle ambient sound">SOUND <span id="soundState">OFF</span></button>
+    </header>
+
+    <section class="game-frame" aria-label="Game area">
+      <div class="canvas-wrap">
+        <canvas id="game" width="960" height="540" aria-label="Basement Escape game. Use WASD or arrow keys to move."></canvas>
+        <div class="vignette" aria-hidden="true"></div>
+        <div class="game-title" aria-hidden="true"><span>CASE FILE 0231</span><strong>THE BASEMENT</strong></div>
+        <div class="hud" aria-live="polite">
+          <div class="hud-label">KEYS FOUND</div>
+          <div class="key-count"><span id="keyCount">0</span><span class="key-total"> / 3</span></div>
+          <div class="key-slots" aria-hidden="true"><i></i><i></i><i></i></div>
+        </div>
+        <div class="crosshair" aria-hidden="true">+</div>
+        <div class="overlay" id="overlay">
+          <div class="overlay-card">
+            <span class="eyebrow" id="overlayEyebrow">G0231 · INCIDENT REPORT</span>
+            <h1 id="overlayTitle">Basement<br><em>Escape</em></h1>
+            <p id="overlayCopy">The stairs are locked. Find all three keys and get out before the dark finds you.</p>
+            <button class="primary-button" id="startButton" type="button">ENTER THE BASEMENT <span>→</span></button>
+            <div class="control-hint"><kbd>W A S D</kbd> or <kbd>↑ ↓ ← →</kbd> to move <span>·</span> Keep moving</div>
+          </div>
+        </div>
+      </div>
+      <footer class="statusbar">
+        <div><span class="status-light"></span><span id="statusText">SIGNAL UNSTABLE</span></div>
+        <div class="desktop-hint">WASD / ARROWS <span>—</span> MOVE</div>
+        <div>SECTOR <strong>04-B</strong></div>
+      </footer>
+    </section>
+
+    <nav class="touch-controls" aria-label="Touch movement controls">
+      <button type="button" data-move="up" aria-label="Move up">↑</button>
+      <div><button type="button" data-move="left" aria-label="Move left">←</button><button type="button" data-move="down" aria-label="Move down">↓</button><button type="button" data-move="right" aria-label="Move right">→</button></div>
+    </nav>
+    <p class="page-note">SOME THINGS DOWN HERE WERE NEVER MEANT TO BE FOUND.</p>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
