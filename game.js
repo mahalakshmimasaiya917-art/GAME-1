@@ -20,6 +20,8 @@
   const keySlots = [...document.querySelectorAll(".key-slots i")];
   const soundToggle = document.getElementById("soundToggle");
   const soundState = document.getElementById("soundState");
+  const pauseToggle = document.getElementById("pauseToggle");
+  const touchControls = document.querySelector(".touch-controls");
   const characterLoad = window.BasementCharacter.load();
   let selectedCharacter = characterLoad.character;
   let characterLoadError = characterLoad.error;
@@ -47,6 +49,7 @@
   ];
 
   let running = false;
+  let paused = false;
   let finished = false;
   let lastTime = 0;
   let elapsed = 0;
@@ -346,7 +349,7 @@
   }
 
   function updateGame(delta) {
-    if (!running || finished) return;
+    if (!running || paused || finished) return;
     elapsed += delta;
     movePlayer(delta);
     creature.x += creature.direction * creature.speed * delta;
@@ -399,7 +402,43 @@
       page.hidden = page.id !== pageId;
     });
     overlay.classList.remove("hidden");
+    syncPauseControls();
     if (pageId === "mainMenu" && soundOn) startHum();
+  }
+
+  function clearInputs() {
+    keys.clear();
+    heldTouch.clear();
+  }
+
+  function syncPauseControls() {
+    pauseToggle.hidden = !running;
+    pauseToggle.setAttribute("aria-pressed", String(paused));
+    pauseToggle.setAttribute("aria-label", paused ? "Resume game" : "Pause game");
+    pauseToggle.innerHTML = paused ? "RESUME <span>▶</span>" : "PAUSE <span>Ⅱ</span>";
+    touchControls.hidden = !running || paused;
+  }
+
+  function pauseGame() {
+    if (!running || finished || paused) return;
+    paused = true;
+    clearInputs();
+    lastTime = 0;
+    syncPauseControls();
+    statusText.textContent = "PAUSED";
+    stopHum();
+    showPage("pausePage");
+  }
+
+  function resumeGame() {
+    if (!running || finished || !paused) return;
+    paused = false;
+    clearInputs();
+    lastTime = 0;
+    overlay.classList.add("hidden");
+    syncPauseControls();
+    statusText.textContent = "SIGNAL UNSTABLE";
+    if (soundOn) startHum();
   }
 
   function setSound(enabled) {
@@ -415,12 +454,39 @@
   function startGame() {
     if (finished) resetGame();
     running = true;
+    paused = false;
     finished = false;
     lastTime = 0;
+    clearInputs();
     overlay.classList.add("hidden");
+    syncPauseControls();
     statusText.textContent = characterLoadError ? "CHARACTER SAVE ISSUE" : "SIGNAL UNSTABLE";
     objective.textContent = "Find the keys. Reach the exit.";
     if (soundOn) startHum();
+  }
+
+  function restartGame() {
+    resetGame();
+    finished = false;
+    running = true;
+    paused = false;
+    lastTime = 0;
+    clearInputs();
+    overlay.classList.add("hidden");
+    syncPauseControls();
+    statusText.textContent = characterLoadError ? "CHARACTER SAVE ISSUE" : "SIGNAL UNSTABLE";
+    objective.textContent = "Find the keys. Reach the exit.";
+    if (soundOn) startHum();
+  }
+
+  function returnToMenu() {
+    if (running || paused) finished = true;
+    running = false;
+    paused = false;
+    clearInputs();
+    objective.textContent = "Find the keys. Reach the exit.";
+    statusText.textContent = "SIGNAL UNSTABLE";
+    showPage("mainMenu");
   }
 
   function resetGame() {
@@ -460,29 +526,58 @@
 
   window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
-    if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) event.preventDefault();
-    keys.add(key);
-    if ((key === "enter" || key === " ") && !running && !mainMenu.hidden
-      && !(event.target instanceof HTMLElement && event.target.closest("button"))) startGame();
+    const movementKey = ["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(key);
+    const onControl = event.target instanceof HTMLElement && event.target.closest("button, a, input");
+    if (movementKey) {
+      if (!running || paused || !overlay.classList.contains("hidden")) return;
+      if (key.startsWith("arrow")) event.preventDefault();
+      keys.add(key);
+      return;
+    }
+    if ((key === "escape" || key === "p") && running && !finished && !event.repeat) {
+      event.preventDefault();
+      if (paused) resumeGame();
+      else pauseGame();
+      return;
+    }
+    if (key === "r" && running && !finished && !event.repeat) {
+      event.preventDefault();
+      restartGame();
+      return;
+    }
+    if ((key === "enter" || key === " ") && !running && !mainMenu.hidden && !onControl) {
+      if (key === " ") event.preventDefault();
+      startGame();
+    }
   });
   window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
-  window.addEventListener("blur", () => { keys.clear(); heldTouch.clear(); });
+  window.addEventListener("blur", () => {
+    clearInputs();
+    if (running && !paused) pauseGame();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && running && !paused) pauseGame();
+  });
   document.querySelector(".brand").addEventListener("click", (event) => {
     event.preventDefault();
-    running = false;
-    keys.clear();
-    heldTouch.clear();
-    showPage("mainMenu");
+    returnToMenu();
   });
+  pauseToggle.addEventListener("click", () => {
+    if (paused) resumeGame();
+    else pauseGame();
+  });
+  document.getElementById("resumeButton").addEventListener("click", resumeGame);
+  document.getElementById("restartButton").addEventListener("click", restartGame);
+  document.getElementById("pauseMenuButton").addEventListener("click", returnToMenu);
   startButton.addEventListener("click", startGame);
   document.getElementById("playButton").addEventListener("click", startGame);
-  document.getElementById("endingMenuButton").addEventListener("click", () => showPage("mainMenu"));
+  document.getElementById("endingMenuButton").addEventListener("click", returnToMenu);
   document.querySelectorAll("[data-page]").forEach((button) => {
     button.addEventListener("click", () => {
       if (button.dataset.page === "exitPage") {
         running = false;
-        keys.clear();
-        heldTouch.clear();
+        paused = false;
+        clearInputs();
         stopHum();
       }
       showPage(button.dataset.page);
@@ -506,6 +601,7 @@
   document.querySelectorAll("[data-move]").forEach((button) => {
     const direction = button.dataset.move;
     button.addEventListener("pointerdown", (event) => {
+      if (!running || paused) return;
       event.preventDefault();
       heldTouch.add(direction);
       button.setPointerCapture(event.pointerId);

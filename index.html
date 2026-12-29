@@ -16,7 +16,10 @@
         <span><strong>G0231</strong><small>BASEMENT ESCAPE</small></span>
       </a>
       <div class="objective"><span class="live-dot"></span><span id="objective">Find the keys. Reach the exit.</span></div>
-      <button class="sound-button" id="soundToggle" type="button" aria-pressed="false" aria-label="Toggle ambient sound">SOUND <span id="soundState">OFF</span></button>
+      <div class="topbar-actions">
+        <button class="pause-button" id="pauseToggle" type="button" aria-pressed="false" aria-label="Pause game" hidden>PAUSE <span>Ⅱ</span></button>
+        <button class="sound-button" id="soundToggle" type="button" aria-pressed="false" aria-label="Toggle ambient sound">SOUND <span id="soundState">OFF</span></button>
+      </div>
     </header>
 
     <section class="game-frame" aria-label="Game area">
@@ -66,6 +69,16 @@
               <button class="primary-button" id="closeTabButton" type="button">CLOSE THIS TAB <span>×</span></button>
             </div>
           </section>
+          <section class="overlay-card overlay-page" id="pausePage" hidden>
+            <span class="eyebrow">SIGNAL HELD · SECTOR 04-B</span>
+            <h2>TAKE A <em>BREATH.</em></h2>
+            <p>The basement is paused. The creature will wait until you move again.</p>
+            <div class="page-actions pause-actions">
+              <button class="quiet-button" id="pauseMenuButton" type="button">QUIT TO MENU</button>
+              <button class="quiet-button" id="restartButton" type="button">RESTART</button>
+              <button class="primary-button" id="resumeButton" type="button">RESUME <span>→</span></button>
+            </div>
+          </section>
           <section class="overlay-card overlay-page" id="endingPage" hidden>
             <span class="eyebrow" id="endingEyebrow">INCIDENT CLOSED · 04-B</span>
             <h2 id="endingTitle">YOU MADE<br><em>IT OUT.</em></h2>
@@ -84,7 +97,7 @@
       </footer>
     </section>
 
-    <nav class="touch-controls" aria-label="Touch movement controls">
+    <nav class="touch-controls" aria-label="Touch movement controls" hidden>
       <button type="button" data-move="up" aria-label="Move up">↑</button>
       <div><button type="button" data-move="left" aria-label="Move left">←</button><button type="button" data-move="down" aria-label="Move down">↓</button><button type="button" data-move="right" aria-label="Move right">→</button></div>
     </nav>
