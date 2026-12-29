@@ -18,6 +18,11 @@
   const objective = document.getElementById("objective");
   const statusText = document.getElementById("statusText");
   const keySlots = [...document.querySelectorAll(".key-slots i")];
+  const healthValue = document.getElementById("healthValue");
+  const healthMeter = document.getElementById("healthMeter");
+  const healthStat = document.getElementById("healthStat");
+  const scoreValue = document.getElementById("scoreValue");
+  const timerValue = document.getElementById("timerValue");
   const soundToggle = document.getElementById("soundToggle");
   const soundState = document.getElementById("soundState");
   const pauseToggle = document.getElementById("pauseToggle");
@@ -237,6 +242,8 @@
   let finished = false;
   let lastTime = 0;
   let elapsed = 0;
+  let playerHealth = 100;
+  let score = 0;
   let victoryTime = -1;
   let victoryShown = false;
   let soundOn = false;
@@ -250,6 +257,8 @@
   let waterDripGain = null;
   let waterDripTimer = null;
   const victoryAnimationDuration = 1.35;
+  const keyScore = 250;
+  const escapeScoreBonus = 500;
 
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
@@ -264,18 +273,39 @@
     document.title = `Level ${Number(LEVEL.number)}: ${LEVEL.name} · G0231`;
     document.querySelector('meta[name="description"]').content = `Find the keys and unlock the exit in Level ${Number(LEVEL.number)}: ${LEVEL.name}.`;
     canvas.setAttribute("aria-label", `Level ${Number(LEVEL.number)}: ${LEVEL.name}. Use WASD, arrow keys, or mobile controls to move.`);
-    document.getElementById("levelSubtitle").textContent = `LEVEL ${LEVEL.number} · ${LEVEL.subtitle}`;
-    document.getElementById("levelName").textContent = LEVEL.name.toUpperCase();
     document.getElementById("footerLevelNumber").textContent = LEVEL.number;
     document.getElementById("menuEyebrow").textContent = `G0231 · LEVEL ${LEVEL.number} BRIEFING`;
     document.getElementById("menuTitlePrimary").textContent = LEVEL.titlePrimary;
     document.getElementById("menuTitleEmphasis").textContent = LEVEL.titleEmphasis;
+    document.getElementById("hudLevelNumber").textContent = LEVEL.number;
+    document.getElementById("hudLevelName").textContent = LEVEL.name;
     document.getElementById("menuDescription").textContent = LEVEL.description;
     document.getElementById("pauseEyebrow").textContent = `SIGNAL HELD · LEVEL ${LEVEL.number}`;
     document.querySelector(".key-total").textContent = ` / ${pickups.length}`;
     document.getElementById("nextLevelButton").hidden = true;
     objective.textContent = levelStartObjective();
+    updateHud();
     updateCamera();
+  }
+
+  function formatElapsedTime(seconds) {
+    const totalSeconds = Math.floor(seconds);
+    const displaySeconds = String(totalSeconds % 60).padStart(2, "0");
+    const totalMinutes = Math.floor(totalSeconds / 60);
+    if (totalMinutes < 60) return `${String(totalMinutes).padStart(2, "0")}:${displaySeconds}`;
+    const hours = Math.floor(totalMinutes / 60);
+    return `${String(hours).padStart(2, "0")}:${String(totalMinutes % 60).padStart(2, "0")}:${displaySeconds}`;
+  }
+
+  function updateHud() {
+    const roundedHealth = Math.ceil(playerHealth);
+    healthValue.textContent = `${roundedHealth}%`;
+    healthMeter.style.width = `${playerHealth}%`;
+    healthMeter.parentElement.setAttribute("aria-valuenow", String(roundedHealth));
+    healthStat.classList.toggle("critical", playerHealth <= 30);
+    scoreValue.textContent = String(score).padStart(5, "0");
+    timerValue.textContent = formatElapsedTime(elapsed);
+    timerValue.setAttribute("datetime", `PT${Math.floor(elapsed)}S`);
   }
 
   function levelStartObjective() {
@@ -1325,8 +1355,13 @@
     }
 
     const contactDistance = Math.hypot(player.x - creature.x, player.y - creature.y);
-    if (contactDistance <= player.radius + creature.radius + 2) creature.captureTime += delta;
-    else creature.captureTime = 0;
+    if (contactDistance <= player.radius + creature.radius + 2) {
+      creature.captureTime += delta;
+      playerHealth = Math.max(0, playerHealth - 100 / creature.captureGrace * delta);
+    } else {
+      creature.captureTime = 0;
+      playerHealth = Math.min(100, playerHealth + 18 * delta);
+    }
 
     const inChase = creature.state === "chase";
     const searching = creature.state === "return";
@@ -1343,7 +1378,7 @@
         ? "Break away now to escape its grasp."
         : "Stay out of sight while it returns to its route.";
     }
-    return creature.captureTime >= creature.captureGrace;
+    return playerHealth <= 0 || creature.captureTime >= creature.captureGrace;
   }
 
   function updateDangerousCreature(delta) {
@@ -1463,7 +1498,9 @@
     updateMovingObstacles(delta);
     movePlayer(delta);
     updateHazardWarning();
-    if (updateCreature(delta)) {
+    const playerCaught = updateCreature(delta);
+    updateHud();
+    if (playerCaught) {
       finished = true;
       running = false;
       endingTitle.innerHTML = "THE DARK<br><em>FOUND YOU.</em>";
@@ -1484,6 +1521,8 @@
         const found = collectedKeyCount();
         keyCount.textContent = String(found);
         keySlots[found - 1].classList.add("found");
+        score += keyScore;
+        updateHud();
         const remaining = pickups.length - found;
         const maintenanceGateUnlocked = doors.some((door) =>
           door.kind === "maintenance" && door.requiredKeys === found);
@@ -1500,6 +1539,8 @@
     if (exitIsUnlocked()
       && player.x > exit.x - 18 && player.x < exit.x + exit.width + 18
       && player.y > exit.y - 18 && player.y < exit.y + exit.height + 18) {
+      score += escapeScoreBonus;
+      updateHud();
       running = false;
       victoryTime = 0;
       clearInputs();
@@ -1652,6 +1693,9 @@
     keyCount.textContent = "0";
     keySlots.forEach((slot) => slot.classList.remove("found"));
     elapsed = 0;
+    playerHealth = 100;
+    score = 0;
+    updateHud();
     resetMovingObstacles();
     updateCamera();
   }

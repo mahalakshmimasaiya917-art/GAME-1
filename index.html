@@ -26,11 +26,28 @@
       <div class="canvas-wrap">
         <canvas id="game" width="960" height="540" aria-label="Level 1: Basement Training. Use WASD, arrow keys, or mobile controls to move."></canvas>
         <div class="vignette" aria-hidden="true"></div>
-        <div class="game-title" aria-hidden="true"><span id="levelSubtitle">LEVEL 01 · TRAINING</span><strong id="levelName">BASEMENT TRAINING</strong></div>
-        <div class="hud" aria-live="polite">
-          <div class="hud-label">HIDDEN KEYS</div>
-          <div class="key-count"><span id="keyCount">0</span><span class="key-total"> / 3</span></div>
-          <div class="key-slots" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="hud" id="gameHud" role="group" aria-label="Game status">
+          <div class="hud-level">
+            <span class="hud-label">CURRENT LEVEL</span>
+            <strong><span class="hud-level-number" id="hudLevelNumber">01</span><span class="hud-level-divider" aria-hidden="true">·</span><span id="hudLevelName">Basement Training</span></strong>
+          </div>
+          <div class="hud-stat hud-health" id="healthStat">
+            <div class="hud-stat-heading"><span class="hud-label">HEALTH</span><strong id="healthValue">100%</strong></div>
+            <div class="health-track" role="progressbar" aria-label="Player health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="healthMeter"></span></div>
+          </div>
+          <div class="hud-stat hud-keys">
+            <span class="hud-label">KEYS</span>
+            <strong class="hud-value"><span id="keyCount">0</span><span class="key-total"> / 3</span></strong>
+            <div class="key-slots" aria-hidden="true"><i></i><i></i><i></i></div>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">SCORE</span>
+            <strong class="hud-value" id="scoreValue">00000</strong>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">TIME</span>
+            <time class="hud-value" id="timerValue" datetime="PT0S">00:00</time>
+          </div>
         </div>
         <div class="crosshair" aria-hidden="true">+</div>
         <div class="threat-warning" id="threatWarning" role="status" aria-live="polite" hidden>
