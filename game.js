@@ -22,12 +22,14 @@
   const soundState = document.getElementById("soundState");
   const pauseToggle = document.getElementById("pauseToggle");
   const touchControls = document.querySelector(".touch-controls");
+  const W = 960;
+  const H = 540;
+  const LEVEL = { number: "01", name: "Basement Training" };
+  const mapBounds = { left: 32, right: W - 32, top: 35, bottom: H - 30 };
   const characterLoad = window.BasementCharacter.load();
   let selectedCharacter = characterLoad.character;
   let characterLoadError = characterLoad.error;
   if (characterLoadError) statusText.textContent = "CHARACTER SAVE ISSUE";
-  const W = 960;
-  const H = 540;
   const keys = new Set();
   const heldTouch = new Set();
 
@@ -112,6 +114,11 @@
     ctx.fillStyle = "#121414";
     ctx.fillRect(0, 0, W, 16);
     ctx.fillRect(0, H - 11, W, 11);
+    ctx.fillRect(0, 0, 18, H);
+    ctx.fillRect(W - 18, 0, 18, H);
+    ctx.strokeStyle = "#514b40";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(18, 16, W - 36, H - 27);
     ctx.fillStyle = "#514c40";
     ctx.fillRect(845, 45, 87, 5);
     ctx.fillStyle = "#827455";
@@ -131,7 +138,7 @@
 
     ctx.fillStyle = "#453d32";
     ctx.font = "10px monospace";
-    ctx.fillText("BOILER ROOM  //  04-B", 34, 291);
+    ctx.fillText(`LEVEL ${LEVEL.number}  //  ${LEVEL.name.toUpperCase()}`, 34, 291);
     ctx.fillStyle = "#534c3e";
     ctx.fillRect(76, 222, 41, 47);
     ctx.fillStyle = "#272a27";
@@ -208,6 +215,18 @@
     ctx.moveTo(exit.x + 9, exit.y + 44);
     ctx.lineTo(exit.x + exit.width - 9, exit.y + 44);
     ctx.stroke();
+    if (!unlocked) {
+      const lockX = exit.x + exit.width / 2;
+      ctx.strokeStyle = "#d1a26d";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(lockX, exit.y + 35, 6, Math.PI, 0);
+      ctx.stroke();
+      ctx.fillStyle = "#a47c52";
+      ctx.fillRect(lockX - 7, exit.y + 34, 14, 11);
+      ctx.fillStyle = "#171615";
+      ctx.fillRect(lockX - 1, exit.y + 37, 2, 5);
+    }
     ctx.fillStyle = unlocked ? "#d2ae62" : "#8a5942";
     ctx.beginPath();
     ctx.arc(exit.x + exit.width - 11, exit.y + 43, 3, 0, Math.PI * 2);
@@ -322,8 +341,11 @@
 
   function collides(x, y) {
     const r = player.radius;
-    if (x < 27 || x > W - 27 || y < 30 || y > H - 24) return true;
-    return obstacles.some((item) => x + r > item.x && x - r < item.x + item.w && y + r > item.y && y - r < item.y + item.h)
+    if (x < mapBounds.left || x > mapBounds.right || y < mapBounds.top || y > mapBounds.bottom) return true;
+    return obstacles.some((item) => {
+      const top = item.type === "shelf" ? item.y - 17 : item.y;
+      return x + r > item.x && x - r < item.x + item.w && y + r > top && y - r < item.y + item.h;
+    })
       || (x + r > exit.x - 4 && x - r < exit.x + exit.width + 4 && y + r > exit.y && y - r < exit.y + exit.height && !pickups.every((item) => item.found));
   }
 
@@ -362,7 +384,7 @@
       running = false;
       endingTitle.innerHTML = "THE DARK<br><em>FOUND YOU.</em>";
       endingCopy.textContent = "The creature caught your trail. Gather yourself and try another way.";
-      endingEyebrow.textContent = "INCIDENT LOST · 04-B";
+      endingEyebrow.textContent = `LEVEL ${LEVEL.number} · RUN LOST`;
       showPage("endingPage");
       statusText.textContent = "SIGNAL LOST";
       return;
@@ -383,7 +405,7 @@
       running = false;
       endingTitle.innerHTML = "YOU MADE<br><em>IT OUT.</em>";
       endingCopy.textContent = "The door slams shut behind you. For now, you are safe.";
-      endingEyebrow.textContent = "INCIDENT CLOSED · 04-B";
+      endingEyebrow.textContent = `LEVEL ${LEVEL.number} · RUN COMPLETE`;
       showPage("endingPage");
       statusText.textContent = "EXIT FOUND";
     }
@@ -461,7 +483,7 @@
     overlay.classList.add("hidden");
     syncPauseControls();
     statusText.textContent = characterLoadError ? "CHARACTER SAVE ISSUE" : "SIGNAL UNSTABLE";
-    objective.textContent = "Find the keys. Reach the exit.";
+    objective.textContent = "Find 3 hidden keys. Unlock the exit.";
     if (soundOn) startHum();
   }
 
@@ -475,7 +497,7 @@
     overlay.classList.add("hidden");
     syncPauseControls();
     statusText.textContent = characterLoadError ? "CHARACTER SAVE ISSUE" : "SIGNAL UNSTABLE";
-    objective.textContent = "Find the keys. Reach the exit.";
+    objective.textContent = "Find 3 hidden keys. Unlock the exit.";
     if (soundOn) startHum();
   }
 
@@ -484,7 +506,7 @@
     running = false;
     paused = false;
     clearInputs();
-    objective.textContent = "Find the keys. Reach the exit.";
+    objective.textContent = "Find 3 hidden keys. Unlock the exit.";
     statusText.textContent = "SIGNAL UNSTABLE";
     showPage("mainMenu");
   }

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090b0d">
-  <meta name="description" content="G0231: Basement Escape — a small 2D canvas horror game.">
-  <title>G0231: Basement Escape</title>
+  <meta name="description" content="Level 1: Basement Training — find the keys and unlock your way out.">
+  <title>Level 1: Basement Training · G0231</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,7 +15,7 @@
         <span class="brand-mark">G</span>
         <span><strong>G0231</strong><small>BASEMENT ESCAPE</small></span>
       </a>
-      <div class="objective"><span class="live-dot"></span><span id="objective">Find the keys. Reach the exit.</span></div>
+      <div class="objective"><span class="live-dot"></span><span id="objective">Find 3 hidden keys. Unlock the exit.</span></div>
       <div class="topbar-actions">
         <button class="pause-button" id="pauseToggle" type="button" aria-pressed="false" aria-label="Pause game" hidden>PAUSE <span>Ⅱ</span></button>
         <button class="sound-button" id="soundToggle" type="button" aria-pressed="false" aria-label="Toggle ambient sound">SOUND <span id="soundState">OFF</span></button>
@@ -24,11 +24,11 @@
 
     <section class="game-frame" aria-label="Game area">
       <div class="canvas-wrap">
-        <canvas id="game" width="960" height="540" aria-label="Basement Escape game. Use WASD or arrow keys to move."></canvas>
+        <canvas id="game" width="960" height="540" aria-label="Level 1: Basement Training. Use WASD, arrow keys, or mobile controls to move."></canvas>
         <div class="vignette" aria-hidden="true"></div>
-        <div class="game-title" aria-hidden="true"><span>CASE FILE 0231</span><strong>THE BASEMENT</strong></div>
+        <div class="game-title" aria-hidden="true"><span>LEVEL 01 · TRAINING</span><strong>BASEMENT TRAINING</strong></div>
         <div class="hud" aria-live="polite">
-          <div class="hud-label">KEYS FOUND</div>
+          <div class="hud-label">HIDDEN KEYS</div>
           <div class="key-count"><span id="keyCount">0</span><span class="key-total"> / 3</span></div>
           <div class="key-slots" aria-hidden="true"><i></i><i></i><i></i></div>
         </div>
@@ -36,9 +36,9 @@
         <div class="overlay" id="overlay">
           <div class="menu-screen overlay-page" id="mainMenu">
             <div class="menu-brand">
-              <span class="eyebrow">G0231 · INCIDENT REPORT 04-B</span>
-              <h1>THE<br><em>BASEMENT</em></h1>
-              <p>Something is awake beneath the house.</p>
+              <span class="eyebrow">G0231 · LEVEL 01 BRIEFING</span>
+              <h1>BASEMENT<br><em>TRAINING</em></h1>
+              <p>Three keys. One locked way out.</p>
             </div>
             <nav class="menu-actions" aria-label="Main menu">
               <button class="menu-button menu-button-primary" id="playButton" type="button"><span>01</span> PLAY <b>→</b></button>
@@ -70,7 +70,7 @@
             </div>
           </section>
           <section class="overlay-card overlay-page" id="pausePage" hidden>
-            <span class="eyebrow">SIGNAL HELD · SECTOR 04-B</span>
+            <span class="eyebrow">SIGNAL HELD · LEVEL 01</span>
             <h2>TAKE A <em>BREATH.</em></h2>
             <p>The basement is paused. The creature will wait until you move again.</p>
             <div class="page-actions pause-actions">
@@ -80,7 +80,7 @@
             </div>
           </section>
           <section class="overlay-card overlay-page" id="endingPage" hidden>
-            <span class="eyebrow" id="endingEyebrow">INCIDENT CLOSED · 04-B</span>
+            <span class="eyebrow" id="endingEyebrow">LEVEL 01 · RUN COMPLETE</span>
             <h2 id="endingTitle">YOU MADE<br><em>IT OUT.</em></h2>
             <p id="endingCopy">The door slams shut behind you. For now, you are safe.</p>
             <div class="page-actions">
@@ -93,7 +93,7 @@
       <footer class="statusbar">
         <div><span class="status-light"></span><span id="statusText">SIGNAL UNSTABLE</span></div>
         <div class="desktop-hint">WASD / ARROWS <span>—</span> MOVE</div>
-        <div>SECTOR <strong>04-B</strong></div>
+        <div>LEVEL <strong>01</strong></div>
       </footer>
     </section>
 
