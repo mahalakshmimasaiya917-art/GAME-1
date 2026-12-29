@@ -41,7 +41,10 @@
       lightRadius: 270,
       playerStart: { x: 118, y: 440 },
       exit: { x: 862, y: 91, width: 54, height: 88 },
-      creature: { x: 420, y: 318, patrolY: 318, minX: 420, maxX: 530, patrolSpeed: 43, chaseSpeed: 104 },
+      creature: {
+        x: 420, y: 318, patrolY: 318, minX: 420, maxX: 530,
+        patrolSpeed: 43, chaseSpeed: 104, detectionRange: 180, loseRange: 245, captureGrace: 0.7
+      },
       walls: [],
       doors: [],
       roomLabels: [],
@@ -73,7 +76,12 @@
       lightRadius: 215,
       playerStart: { x: 110, y: 780 },
       exit: { x: 1410, y: 82, width: 54, height: 88 },
-      creature: { x: 650, y: 245, patrolY: 245, minX: 560, maxX: 900, patrolSpeed: 48, chaseSpeed: 112 },
+      creature: {
+        x: 560, y: 255, patrolY: 255, minX: 560, maxX: 980,
+        patrolSpeed: 52, chaseSpeed: 126, detectionRange: 285, loseRange: 390,
+        lostSightTimeout: 2.4, captureGrace: 1.15,
+        patrolPoints: [{ x: 560, y: 255 }, { x: 980, y: 255 }]
+      },
       walls: [
         { x: 32, y: 350, w: 220, h: 24 },
         { x: 320, y: 350, w: 140, h: 24 },
@@ -140,10 +148,11 @@
   const creature = {
     ...LEVEL.creature,
     radius: 12,
-    detectionRange: 180,
-    loseRange: 245,
     captureTime: 0,
-    captureGrace: 0.7,
+    lostSightTime: 0,
+    lastKnownX: LEVEL.creature.x,
+    lastKnownY: LEVEL.creature.y,
+    patrolIndex: 1,
     direction: 1,
     facing: 1,
     state: "patrol"
@@ -371,8 +380,52 @@
   }
 
   function obstacleBlocks(item, x, y, radius) {
+    const bounds = obstacleBounds(item);
+    return circleIntersectsRect(x, y, radius, bounds.x, bounds.y, bounds.w, bounds.h);
+  }
+
+  function obstacleBounds(item) {
     const top = item.type === "shelf" ? item.y - 17 : item.y;
-    return circleIntersectsRect(x, y, radius, item.x, top, item.w, item.y + item.h - top);
+    return { x: item.x, y: top, w: item.w, h: item.y + item.h - top };
+  }
+
+  function lineIntersectsRect(x1, y1, x2, y2, rect) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const p = [-dx, dx, -dy, dy];
+    const q = [x1 - rect.x, rect.x + rect.w - x1, y1 - rect.y, rect.y + rect.h - y1];
+    let enter = 0;
+    let leave = 1;
+    for (let i = 0; i < p.length; i += 1) {
+      if (!p[i]) {
+        if (q[i] < 0) return false;
+        continue;
+      }
+      const ratio = q[i] / p[i];
+      if (p[i] < 0) {
+        if (ratio > leave) return false;
+        enter = Math.max(enter, ratio);
+      } else {
+        if (ratio < enter) return false;
+        leave = Math.min(leave, ratio);
+      }
+    }
+    return enter < leave;
+  }
+
+  function creatureCanSeePlayer() {
+    const distance = Math.hypot(player.x - creature.x, player.y - creature.y);
+    if (distance > creature.detectionRange) return false;
+    if (LEVEL.number !== "02") return true;
+
+    const blockers = [
+      ...walls,
+      ...obstacles.map(obstacleBounds),
+      ...movingObstacles.map(obstacleBounds),
+      ...doors.filter((door) => !doorIsUnlocked(door))
+    ];
+    if (!allKeysCollected()) blockers.push({ x: exit.x - 4, y: exit.y, w: exit.width + 8, h: exit.height });
+    return !blockers.some((rect) => lineIntersectsRect(creature.x, creature.y, player.x, player.y, rect));
   }
 
   function resetMovingObstacles() {
@@ -590,9 +643,10 @@
 
   function drawCreature() {
     const chasing = creature.state === "chase";
-    const pace = elapsed * (chasing ? 11 : 5);
-    const gait = Math.sin(pace) * (chasing ? 4 : 2);
-    const sway = Math.sin(pace) * (chasing ? 3 : 2);
+    const alert = creature.state !== "patrol";
+    const pace = elapsed * (alert ? 9 : 5);
+    const gait = Math.sin(pace) * (alert ? 4 : 2);
+    const sway = Math.sin(pace) * (alert ? 3 : 2);
     ctx.save();
     ctx.translate(creature.x, creature.y + sway);
     ctx.scale(creature.facing, 1);
@@ -600,7 +654,7 @@
     ctx.beginPath();
     ctx.ellipse(0, 10, 17, 7, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = chasing ? "#211312" : "#111413";
+    ctx.fillStyle = chasing ? "#211312" : alert ? "#191a17" : "#111413";
     ctx.beginPath();
     ctx.moveTo(-13, 11);
     ctx.quadraticCurveTo(-17, -8, -8, -14);
@@ -608,9 +662,9 @@
     ctx.quadraticCurveTo(17, -4, 12, 12);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = chasing ? "#ef674f" : "#b64c3c";
-    ctx.shadowColor = chasing ? "#ff4433" : "#d04c3d";
-    ctx.shadowBlur = chasing ? 15 : 9;
+    ctx.fillStyle = chasing ? "#ef674f" : alert ? "#d35a45" : "#b64c3c";
+    ctx.shadowColor = chasing ? "#ff4433" : alert ? "#d35a45" : "#d04c3d";
+    ctx.shadowBlur = chasing ? 15 : alert ? 12 : 9;
     ctx.fillRect(-6, -12, 3, 2);
     ctx.fillRect(4, -12, 3, 2);
     ctx.shadowBlur = 0;
@@ -777,24 +831,28 @@
   }
 
   function updateCreature(delta) {
-    const distanceToPlayer = Math.hypot(player.x - creature.x, player.y - creature.y);
-    if (creature.state === "patrol" && distanceToPlayer <= creature.detectionRange) {
-      creature.state = "chase";
-    } else if (creature.state === "chase" && distanceToPlayer > creature.loseRange) {
-      creature.state = "patrol";
-      creature.captureTime = 0;
-      creature.direction = creature.x >= (creature.minX + creature.maxX) / 2 ? -1 : 1;
-    }
-
-    if (creature.state === "chase") {
-      creature.facing = player.x < creature.x ? -1 : 1;
-      moveCreatureToward(player.x, player.y, creature.chaseSpeed * delta);
+    if (LEVEL.number === "02") {
+      updateDangerousCreature(delta);
     } else {
-      if ((creature.x <= creature.minX && creature.direction < 0)
-        || (creature.x >= creature.maxX && creature.direction > 0)) creature.direction *= -1;
-      creature.facing = creature.direction;
-      const targetX = Math.max(creature.minX, Math.min(creature.maxX, creature.x + creature.direction * creature.patrolSpeed * delta));
-      moveCreatureToward(targetX, creature.patrolY, creature.patrolSpeed * delta);
+      const distanceToPlayer = Math.hypot(player.x - creature.x, player.y - creature.y);
+      if (creature.state === "patrol" && distanceToPlayer <= creature.detectionRange) {
+        creature.state = "chase";
+      } else if (creature.state === "chase" && distanceToPlayer > creature.loseRange) {
+        creature.state = "patrol";
+        creature.captureTime = 0;
+        creature.direction = creature.x >= (creature.minX + creature.maxX) / 2 ? -1 : 1;
+      }
+
+      if (creature.state === "chase") {
+        creature.facing = player.x < creature.x ? -1 : 1;
+        moveCreatureToward(player.x, player.y, creature.chaseSpeed * delta);
+      } else {
+        if ((creature.x <= creature.minX && creature.direction < 0)
+          || (creature.x >= creature.maxX && creature.direction > 0)) creature.direction *= -1;
+        creature.facing = creature.direction;
+        const targetX = Math.max(creature.minX, Math.min(creature.maxX, creature.x + creature.direction * creature.patrolSpeed * delta));
+        moveCreatureToward(targetX, creature.patrolY, creature.patrolSpeed * delta);
+      }
     }
 
     const contactDistance = Math.hypot(player.x - creature.x, player.y - creature.y);
@@ -802,15 +860,65 @@
     else creature.captureTime = 0;
 
     const inChase = creature.state === "chase";
-    threatWarning.hidden = !inChase;
-    threatWarning.classList.toggle("urgent", inChase && creature.captureTime > 0);
+    const searching = creature.state === "return";
+    threatWarning.hidden = !inChase && !searching;
+    threatWarning.classList.toggle("urgent", creature.captureTime > 0);
     if (inChase) {
       threatMessage.textContent = creature.captureTime > 0 ? "TOO CLOSE" : "IT HEARD YOU";
       threatTip.textContent = creature.captureTime > 0
         ? "Break away now to escape its grasp."
         : "It is closing in. Keep moving.";
+    } else if (searching) {
+      threatMessage.textContent = creature.captureTime > 0 ? "TOO CLOSE" : "IT'S SEARCHING";
+      threatTip.textContent = creature.captureTime > 0
+        ? "Break away now to escape its grasp."
+        : "Stay out of sight while it returns to its route.";
     }
     return creature.captureTime >= creature.captureGrace;
+  }
+
+  function updateDangerousCreature(delta) {
+    const patrolPoints = creature.patrolPoints;
+    const seesPlayer = creatureCanSeePlayer();
+    const distanceToPlayer = Math.hypot(player.x - creature.x, player.y - creature.y);
+
+    if (seesPlayer) {
+      creature.state = "chase";
+      creature.lastKnownX = player.x;
+      creature.lastKnownY = player.y;
+      creature.lostSightTime = 0;
+    } else if (creature.state === "chase") {
+      creature.lostSightTime += delta;
+    }
+
+    if (creature.state === "patrol") {
+      let target = patrolPoints[creature.patrolIndex];
+      if (Math.hypot(target.x - creature.x, target.y - creature.y) <= 14) {
+        creature.patrolIndex = (creature.patrolIndex + 1) % patrolPoints.length;
+        target = patrolPoints[creature.patrolIndex];
+      }
+      creature.facing = target.x < creature.x ? -1 : 1;
+      moveCreatureToward(target.x, target.y, creature.patrolSpeed * delta);
+    } else if (creature.state === "chase") {
+      const targetX = seesPlayer ? player.x : creature.lastKnownX;
+      const targetY = seesPlayer ? player.y : creature.lastKnownY;
+      creature.facing = targetX < creature.x ? -1 : 1;
+      moveCreatureToward(targetX, targetY, creature.chaseSpeed * delta);
+      if (!seesPlayer && (distanceToPlayer > creature.loseRange
+        || creature.lostSightTime >= creature.lostSightTimeout)) {
+        creature.state = "return";
+        creature.captureTime = 0;
+      }
+    } else {
+      const target = patrolPoints[creature.patrolIndex];
+      creature.facing = target.x < creature.x ? -1 : 1;
+      if (Math.hypot(target.x - creature.x, target.y - creature.y) <= 16) {
+        creature.state = "patrol";
+        creature.lostSightTime = 0;
+      } else {
+        moveCreatureToward(target.x, target.y, creature.patrolSpeed * delta);
+      }
+    }
   }
 
   function movePlayer(delta) {
@@ -1017,6 +1125,10 @@
     creature.facing = 1;
     creature.state = "patrol";
     creature.captureTime = 0;
+    creature.lostSightTime = 0;
+    creature.lastKnownX = creature.x;
+    creature.lastKnownY = creature.y;
+    creature.patrolIndex = 1;
     threatWarning.hidden = true;
     threatWarning.classList.remove("urgent");
     pickups.forEach((item) => { item.found = false; });
