@@ -136,15 +136,15 @@
     },
     "03": {
       number: "03",
-      name: "Furnace Tunnels",
-      subtitle: "THE LAST DESCENT",
-      titlePrimary: "FURNACE",
-      titleEmphasis: "TUNNELS",
-      description: "Three keys. Two sealed passages. Find the way out.",
+      name: "Flooded Maintenance Tunnel",
+      subtitle: "MAINTENANCE ACCESS",
+      titlePrimary: "FLOODED",
+      titleEmphasis: "TUNNEL",
+      description: "A flooded service branch beneath the original basement. Find three keys and reach the exit.",
       width: W,
       height: H,
-      darkness: 0.88,
-      lightRadius: 235,
+      darkness: 0.9,
+      lightRadius: 215,
       playerStart: { x: 80, y: 445 },
       exit: { x: 862, y: 62, width: 54, height: 88 },
       exitRequiredKeys: 3,
@@ -171,11 +171,11 @@
         { x: 790, y: 430, phase: 4.8 }
       ],
       obstacles: [
-        { x: 142, y: 258, w: 112, h: 42, type: "shelf" },
-        { x: 388, y: 112, w: 88, h: 62, type: "crate" },
-        { x: 454, y: 332, w: 92, h: 40, type: "shelf" },
-        { x: 742, y: 185, w: 68, h: 104, type: "tank" },
-        { x: 820, y: 326, w: 66, h: 54, type: "crate" }
+        { x: 142, y: 258, w: 112, h: 42, type: "brokenMachine" },
+        { x: 388, y: 112, w: 88, h: 62, type: "brokenMachine" },
+        { x: 454, y: 332, w: 92, h: 40, type: "brokenMachine" },
+        { x: 742, y: 185, w: 68, h: 104, type: "brokenMachine" },
+        { x: 820, y: 326, w: 66, h: 54, type: "brokenMachine" }
       ],
       movingObstacles: []
     }
@@ -258,6 +258,10 @@
   }
 
   function drawBackground() {
+    if (LEVEL.number === "03") {
+      drawFloodedTunnelBackground();
+      return;
+    }
     if (LEVEL.width > W) {
       drawExpandedBackground();
       return;
@@ -353,6 +357,175 @@
     ctx.stroke();
   }
 
+  function drawFloodedTunnelBackground() {
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#171e20");
+    bg.addColorStop(0.52, "#111719");
+    bg.addColorStop(1, "#080d10");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = "#111719";
+    ctx.fillRect(20, 20, W - 40, 325);
+    ctx.strokeStyle = "#333c3d";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(20, 20, W - 40, H - 40);
+    ctx.strokeStyle = "#273033";
+    ctx.lineWidth = 1;
+    for (let x = 56; x < W - 20; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 100);
+      ctx.lineTo(x, 345);
+      ctx.stroke();
+    }
+    for (let y = 124; y < 344; y += 54) {
+      ctx.beginPath();
+      ctx.moveTo(20, y);
+      ctx.lineTo(W - 20, y);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = "#303839";
+    ctx.fillRect(36, 84, 105, 23);
+    ctx.strokeStyle = "#77807a";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(36, 84, 105, 23);
+    ctx.fillStyle = "#c0aa7a";
+    ctx.font = "7px monospace";
+    ctx.fillText("BASEMENT LINK", 43, 99);
+    ctx.fillStyle = "#0b1112";
+    ctx.fillRect(48, 116, 10, 106);
+    ctx.strokeStyle = "#756b54";
+    ctx.lineWidth = 3;
+    for (let y = 126; y < 220; y += 17) {
+      ctx.beginPath();
+      ctx.moveTo(43, y);
+      ctx.lineTo(63, y);
+      ctx.stroke();
+    }
+
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#424a49";
+    ctx.lineWidth = 13;
+    ctx.beginPath();
+    ctx.moveTo(26, 54);
+    ctx.lineTo(376, 54);
+    ctx.lineTo(408, 76);
+    ctx.lineTo(936, 76);
+    ctx.stroke();
+    ctx.strokeStyle = "#252d2e";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(26, 54);
+    ctx.lineTo(376, 54);
+    ctx.lineTo(408, 76);
+    ctx.lineTo(936, 76);
+    ctx.stroke();
+    ctx.strokeStyle = "#56605c";
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(26, 119);
+    ctx.lineTo(230, 119);
+    ctx.lineTo(250, 139);
+    ctx.lineTo(550, 139);
+    ctx.lineTo(575, 119);
+    ctx.lineTo(936, 119);
+    ctx.stroke();
+    ctx.strokeStyle = "#293233";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(26, 119);
+    ctx.lineTo(230, 119);
+    ctx.lineTo(250, 139);
+    ctx.lineTo(550, 139);
+    ctx.lineTo(575, 119);
+    ctx.lineTo(936, 119);
+    ctx.stroke();
+    ctx.lineCap = "butt";
+    for (let x = 112; x < W - 30; x += 154) {
+      ctx.fillStyle = "#414846";
+      ctx.fillRect(x, 46, 7, 18);
+      ctx.fillRect(x + 92, 111, 6, 16);
+    }
+
+    ctx.strokeStyle = "#536663";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(278, 54);
+    ctx.lineTo(278, 181);
+    ctx.lineTo(294, 198);
+    ctx.stroke();
+    const dripY = 205 + (elapsed * 44) % 120;
+    ctx.strokeStyle = "#7da5a2aa";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(294, 198);
+    ctx.lineTo(294, dripY);
+    ctx.stroke();
+    ctx.fillStyle = "#8eb9b5";
+    ctx.beginPath();
+    ctx.ellipse(294, dripY + 3, 2, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const water = ctx.createLinearGradient(0, 345, 0, H);
+    water.addColorStop(0, "#244348");
+    water.addColorStop(0.18, "#142d33");
+    water.addColorStop(1, "#091518");
+    ctx.fillStyle = water;
+    ctx.fillRect(20, 345, W - 40, H - 365);
+    ctx.fillStyle = "#91aaa04d";
+    ctx.fillRect(20, 345, W - 40, 2);
+    ctx.strokeStyle = "#71949655";
+    ctx.lineWidth = 1;
+    for (let x = 32; x < W - 32; x += 52) {
+      const rippleY = 354 + Math.sin(elapsed * 2.5 + x * 0.07) * 3;
+      ctx.beginPath();
+      ctx.ellipse(x + Math.sin(elapsed + x) * 4, rippleY, 12 + Math.sin(elapsed * 1.4 + x) * 3, 2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    const platforms = [
+      { x: 34, w: 246 },
+      { x: 324, w: 260 },
+      { x: 634, w: 292 }
+    ];
+    platforms.forEach((platform) => {
+      ctx.fillStyle = "#343b38";
+      ctx.fillRect(platform.x, 399, platform.w, 14);
+      ctx.fillStyle = "#70766a";
+      ctx.fillRect(platform.x, 398, platform.w, 3);
+      ctx.fillStyle = "#171e1d";
+      for (let x = platform.x + 14; x < platform.x + platform.w; x += 32) {
+        ctx.fillRect(x, 403, 2, 9);
+      }
+      ctx.strokeStyle = "#555d54";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(platform.x + 4, 394);
+      ctx.lineTo(platform.x + platform.w - 4, 394);
+      ctx.stroke();
+      for (let x = platform.x + 12; x < platform.x + platform.w; x += 62) {
+        ctx.fillStyle = "#4c514a";
+        ctx.fillRect(x, 414, 5, 24);
+      }
+    });
+
+    ctx.fillStyle = "#1b2526";
+    ctx.fillRect(36, 310, 50, 29);
+    ctx.fillRect(872, 290, 51, 49);
+    ctx.strokeStyle = "#515a56";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(36, 310, 50, 29);
+    ctx.strokeRect(872, 290, 51, 49);
+    ctx.fillStyle = "#766b52";
+    ctx.font = "8px monospace";
+    ctx.fillText("PUMP 01", 42, 328);
+    ctx.fillText("DRAIN", 880, 315);
+    ctx.fillStyle = "#788b87";
+    ctx.font = "9px monospace";
+    ctx.fillText("LEVEL 03 // FLOODED MAINTENANCE TUNNEL", 35, 327);
+  }
+
   function drawExpandedBackground() {
     const bg = ctx.createLinearGradient(0, 0, 0, mapHeight);
     bg.addColorStop(0, "#1b1c1a");
@@ -418,13 +591,13 @@
 
   function drawWalls() {
     walls.forEach((wall) => {
-      ctx.fillStyle = "#111413";
+      ctx.fillStyle = LEVEL.number === "03" ? "#10191a" : "#111413";
       ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
-      ctx.fillStyle = "#3e3a32";
+      ctx.fillStyle = LEVEL.number === "03" ? "#485251" : "#3e3a32";
       ctx.fillRect(wall.x, wall.y, wall.w, 5);
-      ctx.fillStyle = "#242724";
+      ctx.fillStyle = LEVEL.number === "03" ? "#202a2b" : "#242724";
       ctx.fillRect(wall.x + 5, wall.y + 5, Math.max(0, wall.w - 10), Math.max(0, wall.h - 10));
-      ctx.strokeStyle = "#554d3e";
+      ctx.strokeStyle = LEVEL.number === "03" ? "#5d6966" : "#554d3e";
       ctx.lineWidth = 1;
       ctx.strokeRect(wall.x + 1, wall.y + 1, wall.w - 2, wall.h - 2);
     });
@@ -672,6 +845,42 @@
       ctx.lineTo(0, 10);
       ctx.stroke();
       ctx.restore();
+    } else if (item.type === "brokenMachine") {
+      ctx.fillStyle = "#293334";
+      ctx.fillRect(item.x, item.y, item.w, item.h);
+      ctx.fillStyle = "#505957";
+      ctx.fillRect(item.x + 4, item.y + 4, item.w - 8, 7);
+      ctx.fillStyle = "#131a1b";
+      ctx.fillRect(item.x + 8, item.y + 17, Math.max(12, item.w - 16), Math.max(12, item.h - 25));
+      ctx.strokeStyle = "#7b6950";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(item.x + 7, item.y + item.h - 8);
+      ctx.lineTo(item.x + item.w * 0.34, item.y + item.h * 0.62);
+      ctx.lineTo(item.x + item.w * 0.52, item.y + item.h - 12);
+      ctx.lineTo(item.x + item.w * 0.7, item.y + item.h * 0.48);
+      ctx.lineTo(item.x + item.w - 8, item.y + item.h - 10);
+      ctx.stroke();
+      const gearX = item.x + item.w * 0.72;
+      const gearY = item.y + item.h * 0.38;
+      ctx.strokeStyle = "#66716b";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(gearX, gearY, Math.min(item.w, item.h) * 0.13, 0, Math.PI * 2);
+      ctx.moveTo(gearX - 7, gearY);
+      ctx.lineTo(gearX + 7, gearY);
+      ctx.moveTo(gearX, gearY - 7);
+      ctx.lineTo(gearX, gearY + 7);
+      ctx.stroke();
+      ctx.strokeStyle = "#845d45";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(item.x + 9, item.y + 9);
+      ctx.lineTo(item.x + 2, item.y + 18);
+      ctx.lineTo(item.x + 12, item.y + 25);
+      ctx.stroke();
+      ctx.fillStyle = "#bd7650";
+      ctx.fillRect(item.x + item.w - 10, item.y + 8, 3, 3);
     } else {
       ctx.fillStyle = "#51483a";
       ctx.fillRect(item.x, item.y, item.w, item.h);
@@ -1133,8 +1342,8 @@
     endingCopy.textContent = LEVEL.number === "01"
       ? "The keys release the lock and the exit swings open. You made it out of the basement."
       : LEVEL.number === "02"
-        ? "Every key powered the exit lock. You escape the dangerous basement and descend toward the furnace tunnels."
-        : "The last lock releases. You leave the furnace tunnels behind and reach the surface.";
+        ? "Every key powered the exit lock. You escape the dangerous basement and descend into the flooded maintenance tunnel."
+        : "The last lock releases. You leave the flooded maintenance tunnel behind and reach the surface.";
     endingEyebrow.textContent = `LEVEL ${LEVEL.number} · RUN COMPLETE`;
     startButton.hidden = LEVEL.number === "01";
     startButton.innerHTML = `REPLAY LEVEL ${LEVEL.number} <span>→</span>`;
