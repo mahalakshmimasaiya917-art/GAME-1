@@ -9,15 +9,23 @@
   const darknessContext = darknessCanvas.getContext("2d");
   const overlay = document.getElementById("overlay");
   const startButton = document.getElementById("startButton");
-  const overlayTitle = document.getElementById("overlayTitle");
-  const overlayCopy = document.getElementById("overlayCopy");
-  const overlayEyebrow = document.getElementById("overlayEyebrow");
+  const mainMenu = document.getElementById("mainMenu");
+  const menuSoundToggle = document.getElementById("menuSoundToggle");
+  const endingTitle = document.getElementById("endingTitle");
+  const endingCopy = document.getElementById("endingCopy");
+  const endingEyebrow = document.getElementById("endingEyebrow");
   const keyCount = document.getElementById("keyCount");
   const objective = document.getElementById("objective");
   const statusText = document.getElementById("statusText");
   const keySlots = [...document.querySelectorAll(".key-slots i")];
   const soundToggle = document.getElementById("soundToggle");
   const soundState = document.getElementById("soundState");
+  const outfits = {
+    field: { coat: "#41483c", trim: "#777363" },
+    ash: { coat: "#55595a", trim: "#9b9990" },
+    blood: { coat: "#60352f", trim: "#b47a68" }
+  };
+  let selectedOutfit = "field";
   const W = 960;
   const H = 540;
   const keys = new Set();
@@ -237,11 +245,11 @@
     ctx.beginPath();
     ctx.ellipse(0, 8, 14, 7, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#272c2a";
+    ctx.fillStyle = outfits[selectedOutfit].coat;
     ctx.beginPath();
     ctx.ellipse(0, 0, 9, 12, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#777363";
+    ctx.fillStyle = outfits[selectedOutfit].trim;
     ctx.beginPath();
     ctx.arc(0, -8, 6, 0, Math.PI * 2);
     ctx.fill();
@@ -329,7 +337,10 @@
       && player.y > exit.y - 18 && player.y < exit.y + exit.height + 18) {
       finished = true;
       running = false;
-      showOverlay("YOU MADE IT OUT", "The door slams shut behind you. For now, you are safe.", "INCIDENT CLOSED · 04-B", "PLAY AGAIN");
+      endingTitle.innerHTML = "YOU MADE<br><em>IT OUT.</em>";
+      endingCopy.textContent = "The door slams shut behind you. For now, you are safe.";
+      endingEyebrow.textContent = "INCIDENT CLOSED · 04-B";
+      showPage("endingPage");
       statusText.textContent = "EXIT FOUND";
     }
   }
@@ -342,12 +353,22 @@
     requestAnimationFrame(frame);
   }
 
-  function showOverlay(title, copy, eyebrow, buttonText) {
-    overlayTitle.innerHTML = title === "YOU MADE IT OUT" ? "You made<br><em>it out</em>" : "Basement<br><em>Escape</em>";
-    overlayCopy.textContent = copy;
-    overlayEyebrow.textContent = eyebrow;
-    startButton.innerHTML = `${buttonText} <span>→</span>`;
+  function showPage(pageId) {
+    document.querySelectorAll(".overlay-page").forEach((page) => {
+      page.hidden = page.id !== pageId;
+    });
     overlay.classList.remove("hidden");
+    if (pageId === "mainMenu" && soundOn) startHum();
+  }
+
+  function setSound(enabled) {
+    soundOn = enabled;
+    soundToggle.setAttribute("aria-pressed", String(soundOn));
+    menuSoundToggle.setAttribute("aria-pressed", String(soundOn));
+    soundState.textContent = soundOn ? "ON" : "OFF";
+    menuSoundToggle.textContent = soundOn ? "ON" : "OFF";
+    if (soundOn) startHum();
+    else stopHum();
   }
 
   function startGame() {
@@ -395,13 +416,50 @@
 
   window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
-    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) event.preventDefault();
     keys.add(key);
-    if ((key === "enter" || key === " ") && !running) startGame();
+    if ((key === "enter" || key === " ") && !running && !mainMenu.hidden
+      && !(event.target instanceof HTMLElement && event.target.closest("button"))) startGame();
   });
   window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
   window.addEventListener("blur", () => { keys.clear(); heldTouch.clear(); });
+  document.querySelector(".brand").addEventListener("click", (event) => {
+    event.preventDefault();
+    running = false;
+    keys.clear();
+    heldTouch.clear();
+    showPage("mainMenu");
+  });
   startButton.addEventListener("click", startGame);
+  document.getElementById("playButton").addEventListener("click", startGame);
+  document.getElementById("tutorialPlayButton").addEventListener("click", startGame);
+  document.getElementById("endingMenuButton").addEventListener("click", () => showPage("mainMenu"));
+  document.querySelectorAll("[data-page]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (button.dataset.page === "exitPage") {
+        running = false;
+        keys.clear();
+        heldTouch.clear();
+        stopHum();
+      }
+      showPage(button.dataset.page);
+    });
+  });
+  document.querySelectorAll("[data-outfit]").forEach((button) => {
+    button.addEventListener("click", () => {
+      selectedOutfit = button.dataset.outfit;
+      document.querySelectorAll("[data-outfit]").forEach((option) => {
+        const selected = option === button;
+        option.classList.toggle("selected", selected);
+        option.setAttribute("aria-pressed", String(selected));
+      });
+      draw();
+    });
+  });
+  document.getElementById("closeTabButton").addEventListener("click", () => {
+    window.close();
+    document.getElementById("exitCopy").textContent = "This browser won't let the game close its own tab. You can close this tab from your browser.";
+  });
   window.addEventListener("resize", resizeCanvas);
 
   document.querySelectorAll("[data-move]").forEach((button) => {
@@ -417,13 +475,8 @@
     button.addEventListener("lostpointercapture", release);
   });
 
-  soundToggle.addEventListener("click", () => {
-    soundOn = !soundOn;
-    soundToggle.setAttribute("aria-pressed", String(soundOn));
-    soundState.textContent = soundOn ? "ON" : "OFF";
-    if (soundOn && running) startHum();
-    else stopHum();
-  });
+  soundToggle.addEventListener("click", () => setSound(!soundOn));
+  menuSoundToggle.addEventListener("click", () => setSound(!soundOn));
 
   resizeCanvas();
   requestAnimationFrame(frame);

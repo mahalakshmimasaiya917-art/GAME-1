@@ -31,12 +31,77 @@
         </div>
         <div class="crosshair" aria-hidden="true">+</div>
         <div class="overlay" id="overlay">
-          <div class="overlay-card">
-            <span class="eyebrow" id="overlayEyebrow">G0231 · INCIDENT REPORT</span>
-            <h1 id="overlayTitle">Basement<br><em>Escape</em></h1>
-            <p id="overlayCopy">The stairs are locked. Find all three keys and get out before the dark finds you.</p>
-            <button class="primary-button" id="startButton" type="button">ENTER THE BASEMENT <span>→</span></button>
-            <div class="control-hint"><kbd>W A S D</kbd> or <kbd>↑ ↓ ← →</kbd> to move <span>·</span> Keep moving</div>
+          <div class="menu-screen overlay-page" id="mainMenu">
+            <div class="menu-brand">
+              <span class="eyebrow">G0231 · INCIDENT REPORT 04-B</span>
+              <h1>THE<br><em>BASEMENT</em></h1>
+              <p>Something is awake beneath the house.</p>
+            </div>
+            <nav class="menu-actions" aria-label="Main menu">
+              <button class="menu-button menu-button-primary" id="playButton" type="button"><span>01</span> PLAY <b>→</b></button>
+              <button class="menu-button" data-page="tutorialPage" type="button"><span>02</span> HOW TO SURVIVE <b>↗</b></button>
+              <button class="menu-button" data-page="customizePage" type="button"><span>03</span> YOUR SURVIVOR <b>↗</b></button>
+              <button class="menu-button" data-page="settingsPage" type="button"><span>04</span> SETTINGS <b>↗</b></button>
+              <button class="menu-button menu-button-exit" data-page="exitPage" type="button"><span>05</span> LEAVE THE HOUSE <b>↗</b></button>
+            </nav>
+            <div class="menu-footnote"><span class="live-dot"></span> NO ONE CAN HEAR YOU DOWN HERE</div>
+          </div>
+          <section class="overlay-card overlay-page" id="tutorialPage" hidden>
+            <span class="eyebrow">FIELD NOTES · READ CAREFULLY</span>
+            <h2>HOW TO <em>SURVIVE</em></h2>
+            <p>The basement door is locked. Find all three keys, avoid the clutter, and make it to the exit.</p>
+            <div class="tutorial-controls">
+              <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move around the room</span></div>
+              <div><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd><span>Or use the arrow keys</span></div>
+              <div><span class="key-symbol">✦</span><span>Collect 3 keys. Reach the exit.</span></div>
+            </div>
+            <div class="page-actions">
+              <button class="quiet-button" data-page="mainMenu" type="button">← BACK</button>
+              <button class="primary-button" id="tutorialPlayButton" type="button">I'M READY <span>→</span></button>
+            </div>
+          </section>
+          <section class="overlay-card overlay-page" id="customizePage" hidden>
+            <span class="eyebrow">SURVIVOR RECORD · 01</span>
+            <h2>CHOOSE YOUR <em>LOOK</em></h2>
+            <p>Pick a coat for the dark. Your choice will follow you into the basement.</p>
+            <div class="survivor-options" role="group" aria-label="Choose survivor outfit">
+              <button class="survivor-option selected" type="button" data-outfit="field" aria-pressed="true"><span class="survivor-swatch swatch-field"></span><strong>FIELD WORN</strong><small>Olive canvas</small></button>
+              <button class="survivor-option" type="button" data-outfit="ash" aria-pressed="false"><span class="survivor-swatch swatch-ash"></span><strong>ASHEN</strong><small>Cold grey</small></button>
+              <button class="survivor-option" type="button" data-outfit="blood" aria-pressed="false"><span class="survivor-swatch swatch-blood"></span><strong>LAST LIGHT</strong><small>Rust red</small></button>
+            </div>
+            <div class="page-actions">
+              <button class="quiet-button" data-page="mainMenu" type="button">← BACK</button>
+              <button class="primary-button" data-page="mainMenu" type="button">LOOKS GOOD <span>→</span></button>
+            </div>
+          </section>
+          <section class="overlay-card overlay-page" id="settingsPage" hidden>
+            <span class="eyebrow">PREFERENCES · LOCAL ONLY</span>
+            <h2>KEEP THE <em>LIGHTS ON?</em></h2>
+            <p>Adjust the atmosphere before you go below.</p>
+            <div class="setting-row"><div><strong>AMBIENT HUM</strong><small>A low signal from somewhere in the walls.</small></div><button class="setting-toggle" id="menuSoundToggle" type="button" aria-pressed="false">OFF</button></div>
+            <div class="setting-note">Movement: WASD / arrow keys · Touch controls on mobile</div>
+            <div class="page-actions">
+              <button class="quiet-button" data-page="mainMenu" type="button">← BACK</button>
+              <button class="primary-button" data-page="mainMenu" type="button">DONE <span>→</span></button>
+            </div>
+          </section>
+          <section class="overlay-card overlay-page" id="exitPage" hidden>
+            <span class="eyebrow">INCIDENT SUSPENDED</span>
+            <h2>DON'T LOOK <em>BACK.</em></h2>
+            <p id="exitCopy">The basement will be here when you return. You can safely close this tab now.</p>
+            <div class="page-actions">
+              <button class="quiet-button" data-page="mainMenu" type="button">← GO BACK</button>
+              <button class="primary-button" id="closeTabButton" type="button">CLOSE THIS TAB <span>×</span></button>
+            </div>
+          </section>
+          <section class="overlay-card overlay-page" id="endingPage" hidden>
+            <span class="eyebrow" id="endingEyebrow">INCIDENT CLOSED · 04-B</span>
+            <h2 id="endingTitle">YOU MADE<br><em>IT OUT.</em></h2>
+            <p id="endingCopy">The door slams shut behind you. For now, you are safe.</p>
+            <div class="page-actions">
+              <button class="quiet-button" id="endingMenuButton" type="button">MAIN MENU</button>
+              <button class="primary-button" id="startButton" type="button">PLAY AGAIN <span>→</span></button>
+            </div>
           </div>
         </div>
       </div>
